@@ -1,3 +1,5 @@
+import { encodeMihomoDomainSet } from "./formats/mrs.js";
+import { encodeSingBoxRuleSet } from "./formats/srs.js";
 import { describeLists, type ListMetadata } from "./metadata.js";
 import { parseListsFromText } from "./parser.js";
 import { resolveAllLists } from "./resolver.js";
@@ -22,7 +24,22 @@ export interface SurgeArtifact extends ArtifactBase {
   text: string;
 }
 
-export type SnapshotArtifact = SurgeArtifact;
+/** sing-box rule set; the file is `header` followed by the zlib-deflated `payload`. */
+export interface SingBoxArtifact extends ArtifactBase {
+  format: "srs";
+  header: Uint8Array;
+  payload: Uint8Array;
+}
+
+/** mihomo domain rule set; the file is the zstd-compressed `payload`. */
+export interface MihomoArtifact extends ArtifactBase {
+  format: "mrs";
+  payload: Uint8Array;
+  /** Entries the mihomo domain behavior cannot express (keywords, regexes). */
+  dropped: number;
+}
+
+export type SnapshotArtifact = SurgeArtifact | SingBoxArtifact | MihomoArtifact;
 
 export interface Snapshot {
   /** Metadata for every list, keyed by lowercase name, in byte order. */
@@ -62,6 +79,9 @@ function* listArtifacts(list: ResolvedList): Generator<SnapshotArtifact> {
         text: emitted.lines.length > 0 ? `${emitted.text}\n` : ""
       };
     }
+    yield { format: "srs", list: name, filter, rules: entries.length, ...encodeSingBoxRuleSet(entries) };
+    const mrs = encodeMihomoDomainSet(entries);
+    yield { format: "mrs", list: name, filter, rules: entries.length - mrs.dropped, ...mrs };
   }
 }
 

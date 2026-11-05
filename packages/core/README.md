@@ -11,9 +11,12 @@ The package is intentionally split into four pure stages:
 3. `regex`: convert regex rules to Surge-compatible rules under explicit modes (`strict`, `balanced`, `full`).
 4. `surge`: emit final `DOMAIN-SUFFIX / DOMAIN / DOMAIN-KEYWORD / DOMAIN-WILDCARD` lines with conversion report.
 
+`formats` encodes resolved lists as sing-box rule sets (`.srs`, version 1) and mihomo domain rule sets
+(`.mrs`), byte for byte like the upstream Go writers; callers compress the returned payloads.
+
 On top of these stages, `metadata` describes each list (upstream description, inclusion graph, tags,
 entry origins) and `snapshot` combines everything into one build: list metadata plus a generator that
-yields every artifact (each list, each tag filter, each mode) one at a time.
+yields every artifact (each list and tag filter, as Surge rule sets in every mode, `.srs` and `.mrs`) one at a time.
 
 No filesystem or network access is required in core APIs.
 
@@ -28,6 +31,7 @@ No filesystem or network access is required in core APIs.
 - `buildResolvedListsFromText(record)`
 - `describeLists(resolved, parsed, sources)`
 - `buildSnapshot(sources)`
+- `encodeSingBoxRuleSet(entries)`, `encodeMihomoDomainSet(entries)`
 
 ## Regex Modes
 
@@ -54,4 +58,14 @@ entry by entry and in order, with the `dlc.dat_plain.yml` asset published by the
 UPSTREAM_CORPUS_DATA_DIR=/path/to/release/data \
 UPSTREAM_CORPUS_PLAIN_YAML=/path/to/dlc.dat_plain.yml \
 pnpm --filter @surge-geosite/core exec vitest run --config vitest.corpus.config.ts test/upstream-equivalence.corpus.ts
+```
+
+`scripts/verify-formats` checks the `.srs` and `.mrs` encoders against the upstream Go writers,
+readers and matchers (sing-box, mihomo), list by list: payloads must be byte-identical, decoded
+sets must match the sing-geosite and meta-rules-converter mappings, and sampled hostnames must match
+the same way as v2fly semantics. It needs Go:
+
+```sh
+pnpm --filter @surge-geosite/core build
+node scripts/verify-formats/verify.mjs --data-dir /path/to/release/data
 ```
