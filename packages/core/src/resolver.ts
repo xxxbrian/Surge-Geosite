@@ -14,21 +14,18 @@ interface WorkingList {
   rules: DomainRule[];
 }
 
+interface ResolvedState {
+  rough: Map<string, DomainRule>;
+  entries: DomainRule[];
+}
+
 export function resolveAllLists(parsed: Record<string, SourceEntry[]>): Record<string, ResolvedList> {
   const workingMap = buildWorkingMap(parsed);
-  const resolved = new Map<string, ResolvedList>();
-
-  const names = Array.from(workingMap.keys()).sort();
-  for (const name of names) {
-    resolveList(name, workingMap, resolved, []);
-  }
+  const resolved = new Map<string, ResolvedState>();
 
   const output: Record<string, ResolvedList> = {};
-  for (const name of names) {
-    const list = resolved.get(name);
-    if (list) {
-      output[name] = list;
-    }
+  for (const name of Array.from(workingMap.keys()).sort()) {
+    output[name] = { name, entries: resolveList(name, workingMap, resolved, []).entries };
   }
 
   return output;
@@ -98,11 +95,12 @@ function ensureWorkingList(map: Map<string, WorkingList>, name: string): Working
 function resolveList(
   name: string,
   workingMap: Map<string, WorkingList>,
-  resolved: Map<string, ResolvedList>,
+  resolved: Map<string, ResolvedState>,
   stack: string[]
-): void {
-  if (resolved.has(name)) {
-    return;
+): ResolvedState {
+  const done = resolved.get(name);
+  if (done) {
+    return done;
   }
 
   if (stack.includes(name)) {
@@ -124,24 +122,19 @@ function resolveList(
       throw new GeositeResolveError(`list ${name} includes a non-existent list: ${inclusion.source}`);
     }
 
-    resolveList(inclusion.source, workingMap, resolved, [...stack, name]);
-    const included = resolved.get(inclusion.source);
-
-    if (!included) {
-      throw new GeositeResolveError(`failed to resolve list: ${inclusion.source}`);
-    }
-
-    for (const entry of included.entries) {
+    const included = resolveList(inclusion.source, workingMap, resolved, [...stack, name]);
+    // Filter the unpolished entries: a selective inclusion must keep rules that the
+    // source list only dropped as redundant children of a parent filtered out here.
+    for (const entry of included.rough.values()) {
       if (matchesAttrFilters(entry, inclusion)) {
         rough.set(entry.plain, entry);
       }
     }
   }
 
-  resolved.set(name, {
-    name,
-    entries: polishRules(Array.from(rough.values()))
-  });
+  const state: ResolvedState = { rough, entries: polishRules(rough.values()) };
+  resolved.set(name, state);
+  return state;
 }
 
 function matchesAttrFilters(rule: DomainRule, inclusion: Inclusion): boolean {
@@ -168,10 +161,15 @@ function matchesAttrFilters(rule: DomainRule, inclusion: Inclusion): boolean {
   return true;
 }
 
-function polishRules(rules: DomainRule[]): DomainRule[] {
+/**
+ * Trims redundant `domain`/`full` subdomains the same way upstream does: a parent
+ * domain trims attribute-less children, and a parent with attributes also trims
+ * children carrying exactly the same attributes.
+ */
+function polishRules(rules: Iterable<DomainRule>): DomainRule[] {
   const finalRules: DomainRule[] = [];
   const queuedRules: DomainRule[] = [];
-  const plainDomains = new Set<string>();
+  const parents = new Set<string>();
 
   for (const rule of rules) {
     switch (rule.type) {
@@ -180,19 +178,14 @@ function polishRules(rules: DomainRule[]): DomainRule[] {
         finalRules.push(rule);
         break;
       case "domain":
-        plainDomains.add(rule.value);
-        if (rule.attrs.length === 0) {
-          queuedRules.push(rule);
-        } else {
-          finalRules.push(rule);
+        parents.add(rule.value);
+        if (rule.attrs.length > 0) {
+          parents.add(valueWithAttrs(rule));
         }
+        queuedRules.push(rule);
         break;
       case "full":
-        if (rule.attrs.length === 0) {
-          queuedRules.push(rule);
-        } else {
-          finalRules.push(rule);
-        }
+        queuedRules.push(rule);
         break;
       default:
         break;
@@ -200,17 +193,16 @@ function polishRules(rules: DomainRule[]): DomainRule[] {
   }
 
   for (const queuedRule of queuedRules) {
-    let parentDomain = queuedRule.type === "full" ? `.${queuedRule.value}` : queuedRule.value;
+    let parent = queuedRule.attrs.length === 0 ? queuedRule.value : valueWithAttrs(queuedRule);
+    if (queuedRule.type === "full") {
+      // `domain:example.org` also covers `full:example.org`.
+      parent = `.${parent}`;
+    }
+
     let redundant = false;
-
-    while (true) {
-      const dotIndex = parentDomain.indexOf(".");
-      if (dotIndex === -1) {
-        break;
-      }
-
-      parentDomain = parentDomain.slice(dotIndex + 1);
-      if (plainDomains.has(parentDomain)) {
+    for (let dot = parent.indexOf("."); dot !== -1; dot = parent.indexOf(".")) {
+      parent = parent.slice(dot + 1);
+      if (parents.has(parent)) {
         redundant = true;
         break;
       }
@@ -221,6 +213,18 @@ function polishRules(rules: DomainRule[]): DomainRule[] {
     }
   }
 
-  finalRules.sort((left, right) => left.plain.localeCompare(right.plain));
+  finalRules.sort((left, right) => compareBytes(left.plain, right.plain));
   return finalRules;
+}
+
+/** `sub.example.org:@attr1,@attr2`, the plain form without its type prefix. */
+function valueWithAttrs(rule: DomainRule): string {
+  return rule.plain.slice(rule.type.length + 1);
+}
+
+function compareBytes(left: string, right: string): number {
+  if (left === right) {
+    return 0;
+  }
+  return left < right ? -1 : 1;
 }

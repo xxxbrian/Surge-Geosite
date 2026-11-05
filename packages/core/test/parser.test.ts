@@ -14,6 +14,13 @@ describe("parseListText", () => {
     expect(parseListText("demo", `regexp:${pattern}`)[0]).toMatchObject({ type: "regexp", value: pattern });
   });
 
+  test("drops duplicated attributes", () => {
+    expect(parseListText("demo", "domain:example.com @cn @ads @cn")[0]).toMatchObject({
+      attrs: ["ads", "cn"],
+      plain: "domain:example.com:@ads,@cn"
+    });
+  });
+
   test("still rejects malformed regex within the supported syntax subset", () => {
     expect(() => parseListText("demo", "regexp:(")).toThrow(GeositeParseError);
   });

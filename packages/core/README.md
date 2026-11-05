@@ -7,7 +7,7 @@ Core library for converting geosite-style lists into Surge ruleset lines.
 The package is intentionally split into four pure stages:
 
 1. `parser`: parse list text into typed entries (`domain/full/keyword/regexp/include`) with source locations.
-2. `resolver`: apply affiliation and include graph resolution, attribute filters, dedupe and redundancy polish.
+2. `resolver`: apply affiliation and include graph resolution, attribute filters, dedupe and redundancy polish, with the same semantics as the upstream `domain-list-community` builder.
 3. `regex`: convert regex rules to Surge-compatible rules under explicit modes (`strict`, `balanced`, `full`).
 4. `surge`: emit final `DOMAIN-SUFFIX / DOMAIN / DOMAIN-KEYWORD / DOMAIN-WILDCARD` lines with conversion report.
 
@@ -39,4 +39,13 @@ Every emit call returns `report` with counts and itemized widened/unsupported en
 REGEX_CORPUS_DLC_DATA_DIR=/path/to/dlc/data \
 REGEX_CORPUS_TRANCO_CSV=/path/to/top-1m.csv \
 pnpm --filter @surge-geosite/core test:corpus
+```
+
+The upstream equivalence audit resolves a release's `data/` directory and compares every list,
+entry by entry and in order, with the `dlc.dat_plain.yml` asset published by the same release:
+
+```sh
+UPSTREAM_CORPUS_DATA_DIR=/path/to/release/data \
+UPSTREAM_CORPUS_PLAIN_YAML=/path/to/dlc.dat_plain.yml \
+pnpm --filter @surge-geosite/core exec vitest run --config vitest.corpus.config.ts test/upstream-equivalence.corpus.ts
 ```

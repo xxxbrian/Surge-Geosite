@@ -84,10 +84,10 @@ function parseEntryLine(listName: string, line: string, lineNo: number): SourceE
     throw new GeositeParseError(`invalid attribute/affiliation: ${JSON.stringify(part)}`);
   }
 
-  attrs.sort();
+  const uniqueAttrs = [...new Set(attrs)].sort();
 
   if (colonIndex === -1) {
-    return makeDomainRule(listName, lineNo, "domain", token.toLowerCase(), attrs, affiliations);
+    return makeDomainRule(listName, lineNo, "domain", token.toLowerCase(), uniqueAttrs, affiliations);
   }
 
   const type = token.slice(0, colonIndex).toLowerCase();
@@ -103,16 +103,16 @@ function parseEntryLine(listName: string, line: string, lineNo: number): SourceE
       throw new GeositeParseError(`invalid include list name: ${JSON.stringify(value)}`);
     }
 
-    return makeIncludeRule(listName, lineNo, sourceList, attrs);
+    return makeIncludeRule(listName, lineNo, sourceList, uniqueAttrs);
   }
 
   if (type === "regexp") {
     validateRegex(value);
-    return makeDomainRule(listName, lineNo, "regexp", value, attrs, affiliations);
+    return makeDomainRule(listName, lineNo, "regexp", value, uniqueAttrs, affiliations);
   }
 
   if (type === "domain" || type === "full" || type === "keyword") {
-    return makeDomainRule(listName, lineNo, type, value.toLowerCase(), attrs, affiliations);
+    return makeDomainRule(listName, lineNo, type, value.toLowerCase(), uniqueAttrs, affiliations);
   }
 
   throw new GeositeParseError(`invalid type: ${JSON.stringify(type)}`);
