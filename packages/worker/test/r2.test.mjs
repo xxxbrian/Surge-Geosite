@@ -1,4 +1,4 @@
-// Run with: node packages/worker/test/r2-runtime.mjs
+// Run with: pnpm --filter @surge-geosite/worker test:runtime
 // Reuse Wrangler's installed Miniflare; all storage and execution stay local.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -14,8 +14,7 @@ test("R2 enforces publication preconditions and returns matching binary bytes an
     workers: [{
       config: {
         name: "r2-contract",
-        type: "worker",
-        compatibilityDate: "2026-02-15",
+        compatibilityDate: "2026-11-05",
         manifest: {
           mainModule: "index.js",
           modules: { "index.js": { type: "esm", contents: 'export default { fetch() { return new Response("local R2 contract"); } };' } }
@@ -54,6 +53,23 @@ test("R2 enforces publication preconditions and returns matching binary bytes an
     assert.equal(await after.text(), "body-v2");
     assert.equal(after.customMetadata.identity, "v2");
     assert.equal((await bucket.head("binary")).etag, second.etag);
+
+    // Version readers fetch artifacts with ranged gets into packs.
+    await bucket.put("versions/v1/surge.pack", "aaaabbbbbbcc");
+    const ranged = await bucket.get("versions/v1/surge.pack", { range: { offset: 4, length: 6 } });
+    assert.equal(await ranged.text(), "bbbbbb");
+    assert.equal(ranged.size, 12);
+
+    // Garbage collection pages through listings and deletes in batches.
+    for (let index = 0; index < 5; index += 1) await bucket.put(`versions/v0/file-${index}`, "x");
+    const firstPage = await bucket.list({ prefix: "versions/v0/", limit: 2 });
+    assert.equal(firstPage.objects.length, 2);
+    assert.equal(firstPage.truncated, true);
+    const rest = await bucket.list({ prefix: "versions/v0/", limit: 10, cursor: firstPage.cursor });
+    assert.equal(rest.objects.length, 3);
+    assert.ok(firstPage.objects[0].uploaded instanceof Date);
+    await bucket.delete([...firstPage.objects, ...rest.objects].map((object) => object.key));
+    assert.equal((await bucket.list({ prefix: "versions/v0/" })).objects.length, 0);
   } finally {
     await runtime.dispose();
   }

@@ -2,34 +2,44 @@
 
 name = "surge-geosite"
 main = "src/index.ts"
-compatibility_date = "2026-02-15"
-workers_dev = true
-compatibility_flags = ["nodejs_compat"]
+compatibility_date = "2026-11-05"
+workers_dev = false
 routes = [
   { pattern = "surge.bojin.co/geosite*", zone_name = "bojin.co" }
 ]
 
 [build]
-command = "pnpm --filter @surge-geosite/core build"
-watch_dir = ["src", "../core/src"]
+command = "pnpm --filter @surge-geosite/store build"
+watch_dir = ["src", "../core/src", "../store/src"]
+
+[cache]
+enabled = true
 
 [observability]
 enabled = true
 
-[vars]
-UPSTREAM_YAML_URL = "https://github.com/v2fly/domain-list-community/releases/latest/download/dlc.dat_plain.yml"
-UPSTREAM_USER_AGENT = "surge-geosite-worker/2"
-SRS_UPSTREAM_BASE_URL = "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set"
-SRS_UPSTREAM_USER_AGENT = "surge-geosite-worker/2"
-SRS_CACHE_TTL_SECONDS = "86400"
-MRS_UPSTREAM_BASE_URL = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite"
-MRS_UPSTREAM_USER_AGENT = "surge-geosite-worker/2"
-MRS_CACHE_TTL_SECONDS = "86400"
-
 [triggers]
-crons = ["*/5 * * * *"]
+crons = ["* * * * *"]
+
+[vars]
+UPSTREAM_RELEASE_URL = "https://github.com/v2fly/domain-list-community/releases/latest"
+UPSTREAM_ARCHIVE_URL = "https://github.com/v2fly/domain-list-community/archive/refs/tags/{tag}.tar.gz"
+UPSTREAM_USER_AGENT = "surge-geosite/3"
 
 [[r2_buckets]]
 binding = "GEOSITE_BUCKET"
-bucket_name = "surge-geosite"
-preview_bucket_name = "surge-geosite"
+bucket_name = "surge-geosite-v3"
+
+[env.staging]
+routes = [
+  { pattern = "v3.surge.bojin.co/geosite*", zone_name = "bojin.co" }
+]
+
+[env.staging.vars]
+UPSTREAM_RELEASE_URL = "https://github.com/v2fly/domain-list-community/releases/latest"
+UPSTREAM_ARCHIVE_URL = "https://github.com/v2fly/domain-list-community/archive/refs/tags/{tag}.tar.gz"
+UPSTREAM_USER_AGENT = "surge-geosite/3 (staging)"
+
+[[env.staging.r2_buckets]]
+binding = "GEOSITE_BUCKET"
+bucket_name = "surge-geosite-v3-staging"

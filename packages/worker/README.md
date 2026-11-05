@@ -1,59 +1,49 @@
 # @surge-geosite/worker
 
-Cloudflare Worker runtime for geosite API serving with built-in cron refresh.
+Cloudflare Worker that follows upstream `domain-list-community` releases and serves the converted
+rule sets. Storage goes through `@surge-geosite/store`.
 
 ## Endpoints
 
-- `GET /geosite` returns `{ [listName]: filters[] }`
-- `GET /geosite/:name_with_filter` (default mode: `balanced`)
-- `GET /geosite/:mode/:name_with_filter` where mode is `strict|balanced|full`
+| Path | Response |
+| --- | --- |
+| `GET /geosite` | `{ [list]: tags[] }` |
+| `GET /geosite/<name[@tag]>` | Surge rule set, `balanced` mode |
+| `GET /geosite/<mode>/<name[@tag]>` | Surge rule set in `strict`, `balanced` or `full` mode |
+| `GET /geosite-srs/<name[@tag]>` | sing-box rule set (`.srs`, version 1) |
+| `GET /geosite-mrs/<name[@tag]>` | mihomo domain rule set (`.mrs`); keywords and regexes are left out |
+| `GET /geosite-meta` | Manifest of the current version: every list with its tags and rule counts |
+| `GET /geosite-meta/<name>` | List detail: description, inclusions, tags, entry origins, per-format counts |
 
-## Runtime Model
+Every response carries `x-robots-tag: noindex` and `x-geosite-version` (the upstream release tag).
+Artifacts and list details use their content hash as `ETag`, so an unchanged list keeps its ETag
+across releases and conditional requests get `304`. A known list with a tag it does not carry
+yields an empty Surge rule set; binary formats answer `404` for it.
 
-- `scheduled`:
-  - HEAD upstream YAML release asset to check ETag, falling back to GET when HEAD has no usable ETag.
-  - If ETag is unchanged: update the check timestamp only when the snapshot and index exist; rebuild missing data.
-  - If ETag changed: download `dlc.dat_plain.yml`, normalize rules, resolve lists, write snapshot + compact filter index to R2, then update `state/latest.json`.
-- `fetch`:
-  - Route `/geosite*` requests to API handlers.
-  - API handlers read latest state from R2.
-  - Serve prebuilt artifact from `artifacts/v{converterVersion}/{cacheKey}/{mode}/{name[@filter]}.txt` when available.
-  - On miss, compile on-demand from snapshot and cache artifact.
-  - Unknown filters are served as empty output but are not persisted as artifacts.
-  - If previous cache artifact exists, return stale artifact immediately and refresh latest artifact in background (`waitUntil`).
-  - The public index is built completely during refresh and is not mutated by ruleset requests.
+## Runtime
 
-## R2 Layout
+- `scheduled` (every minute): reads the latest release tag from the redirect of
+  `UPSTREAM_RELEASE_URL`. When it differs from the current version, or the current version's
+  files are missing, it downloads the release's source archive (`UPSTREAM_ARCHIVE_URL`, `{tag}`
+  substituted), builds every artifact, writes the version, switches `state/latest.json` with a
+  conditional write, deletes versions that are neither current nor previous, and purges the
+  Worker's response cache. Otherwise it only records the check time.
+- `fetch`: resolves the current version (remembered per isolate for 30 seconds), finds the
+  artifact in the version's pack index and reads it with one ranged R2 get. If the current pack is
+  unreadable, the previous version answers. Before the first build completes, requests get `503`
+  and start a build in the background.
 
-- `state/latest.json`
-- `snapshots/{cacheKey}/sources.json`
-- `snapshots/{cacheKey}/index/geosite.json`
-- `artifacts/v{converterVersion}/{cacheKey}/{mode}/{name[@filter]}.txt`
+Responses are cached by Workers Caching for five minutes; publishing a version purges the cache.
+The `.mrs` encoder compresses with a zstd WebAssembly module bundled from `@tootallnate/zstd-wasm`.
 
-Increment `CONVERTER_VERSION` when conversion semantics change.
+## Configuration
 
-Retention:
-
-- Preserve snapshots referenced by the current and previous cache keys; only artifacts may expire solely by age.
-
-## Wrangler
-
-`packages/worker/wrangler.toml` includes:
-
-- `[triggers] crons = ["*/5 * * * *"]`
-- `[vars]` for `UPSTREAM_YAML_URL` and `UPSTREAM_USER_AGENT`
-- `[[r2_buckets]]` binding `GEOSITE_BUCKET`
+`wrangler.toml` defines production (`surge.bojin.co/geosite*`, bucket `surge-geosite-v3`) and the
+`staging` environment (`v3.surge.bojin.co/geosite*`, bucket `surge-geosite-v3-staging`).
 
 ## Scripts
 
-- `pnpm run worker:dev`
-- `pnpm run worker:dev:cron` (local cron simulation)
-- `pnpm run worker:deploy`
-
-## Deploy
-
-```bash
-pnpm run worker:login
-pnpm run worker:r2:create
-pnpm run worker:deploy
-```
+- `pnpm test`: unit tests with an in-memory store and a mocked upstream
+- `pnpm test:runtime`: the bundled Worker and the R2 contract in local workerd
+- `pnpm cf:dev`, `pnpm cf:dev:cron`: local development, with scheduled events on `/__scheduled`
+- `pnpm cf:deploy`, `pnpm cf:deploy:staging`
