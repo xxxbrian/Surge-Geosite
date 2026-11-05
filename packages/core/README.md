@@ -11,6 +11,10 @@ The package is intentionally split into four pure stages:
 3. `regex`: convert regex rules to Surge-compatible rules under explicit modes (`strict`, `balanced`, `full`).
 4. `surge`: emit final `DOMAIN-SUFFIX / DOMAIN / DOMAIN-KEYWORD / DOMAIN-WILDCARD` lines with conversion report.
 
+On top of these stages, `metadata` describes each list (upstream description, inclusion graph, tags,
+entry origins) and `snapshot` combines everything into one build: list metadata plus a generator that
+yields every artifact (each list, each tag filter, each mode) one at a time.
+
 No filesystem or network access is required in core APIs.
 
 ## API
@@ -22,6 +26,8 @@ No filesystem or network access is required in core APIs.
 - `transpileRegexToSurge(pattern, mode)`
 - `emitSurgeRuleset(resolvedList, options)`
 - `buildResolvedListsFromText(record)`
+- `describeLists(resolved, parsed, sources)`
+- `buildSnapshot(sources)`
 
 ## Regex Modes
 

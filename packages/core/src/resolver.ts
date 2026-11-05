@@ -1,4 +1,5 @@
 import { GeositeResolveError } from "./errors.js";
+import { compareBytes } from "./order.js";
 import { normalizeListName } from "./parser.js";
 import type { DomainRule, IncludeRule, ResolvedList, SourceEntry } from "./types.js";
 
@@ -220,11 +221,4 @@ function polishRules(rules: Iterable<DomainRule>): DomainRule[] {
 /** `sub.example.org:@attr1,@attr2`, the plain form without its type prefix. */
 function valueWithAttrs(rule: DomainRule): string {
   return rule.plain.slice(rule.type.length + 1);
-}
-
-function compareBytes(left: string, right: string): number {
-  if (left === right) {
-    return 0;
-  }
-  return left < right ? -1 : 1;
 }
