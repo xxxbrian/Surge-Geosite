@@ -1,5 +1,5 @@
-import type { Codecs } from "../src/compression.js";
-import { webCodecs } from "../src/compression.js";
+// Fixtures for tests of this package and its dependents; not used at runtime.
+import { webCodecs, type Codecs } from "./compression.js";
 
 const encoder = new TextEncoder();
 

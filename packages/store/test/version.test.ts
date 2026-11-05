@@ -6,7 +6,7 @@ import { MemoryObjectStore } from "../src/memory.js";
 import { contentHash, PackWriter } from "../src/pack.js";
 import { hasVersion, writeVersion } from "../src/publish.js";
 import { VersionMissingError, VersionReader } from "../src/reader.js";
-import { makeArchive, testCodecs } from "./helpers.js";
+import { makeArchive, testCodecs } from "../src/testing.js";
 
 const TAG = "20260101000000";
 const decoder = new TextDecoder();

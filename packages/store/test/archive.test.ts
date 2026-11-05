@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { webCodecs } from "../src/compression.js";
 import { readSourceArchive } from "../src/source.js";
 import { readTar } from "../src/tar.js";
-import { makeArchive, makeTar } from "./helpers.js";
+import { makeArchive, makeTar } from "../src/testing.js";
 
 const decoder = new TextDecoder();
 

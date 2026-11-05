@@ -13,6 +13,10 @@
     "./fs": {
       "types": "./dist/fs.d.ts",
       "import": "./dist/fs.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
     }
   },
   "files": [
