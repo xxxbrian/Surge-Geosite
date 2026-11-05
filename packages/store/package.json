@@ -1,0 +1,29 @@
+{
+  "name": "@surge-geosite/store",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./fs": {
+      "types": "./dist/fs.d.ts",
+      "import": "./dist/fs.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "pnpm --filter @surge-geosite/core build && tsc -p tsconfig.json",
+    "typecheck": "pnpm --filter @surge-geosite/core build && tsc -p tsconfig.json --noEmit",
+    "test": "pnpm --filter @surge-geosite/core build && vitest run"
+  },
+  "dependencies": {
+    "@surge-geosite/core": "workspace:*"
+  }
+}

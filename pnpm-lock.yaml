@@ -91,6 +91,12 @@ importers:
         specifier: ^4.131.0
         version: 4.131.0(@cloudflare/workers-types@5.20260911.1)(@types/node@26.6.6)
 
+  packages/store:
+    dependencies:
+      '@surge-geosite/core':
+        specifier: workspace:*
+        version: link:../core
+
   packages/worker:
     dependencies:
       '@surge-geosite/core':
