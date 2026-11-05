@@ -68,6 +68,10 @@ describe("buildVersion", () => {
       SOURCE_FILE,
       "surge.pack",
       "surge.idx.json",
+      "srs.pack",
+      "srs.idx.json",
+      "mrs.pack",
+      "mrs.idx.json",
       "lists.pack",
       "lists.idx.json",
       MANIFEST_FILE
@@ -117,7 +121,18 @@ describe("VersionReader", () => {
         { name: "youtube", entries: 2 }
       ]
     });
-    expect(await reader.detail("youtube")).toMatchObject({ includedBy: ["google"] });
+    expect(await reader.detail("youtube")).toMatchObject({
+      includedBy: ["google"],
+      formats: { srs: { rules: 2, dropped: 0 }, mrs: { rules: 1, dropped: 1 } }
+    });
+
+    const srs = await reader.locate("srs", "google@cn");
+    const srsBody = (await reader.read("srs", srs!))!;
+    expect([...srsBody.subarray(0, 4)]).toEqual([0x53, 0x52, 0x53, 1]);
+    // The rest is a zlib stream holding one rule with the two cn domains.
+    expect((await inflate(srsBody.subarray(4))).length).toBeGreaterThan(0);
+    const mrs = await reader.locate("mrs", "youtube");
+    expect(decoder.decode((await reader.read("mrs", mrs!))!.subarray(0, 4))).toBe("ZSTD");
     expect(await reader.detail("missing")).toBeNull();
   });
 
@@ -144,3 +159,8 @@ describe("VersionReader", () => {
     expect(await reader.read("surge", location!)).toBeNull();
   });
 });
+
+async function inflate(zlib: Uint8Array): Promise<Uint8Array> {
+  const stream = new Blob([zlib as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream("deflate"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}

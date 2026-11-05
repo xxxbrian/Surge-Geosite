@@ -98,13 +98,22 @@ export async function buildVersion(input: BuildVersionInput): Promise<BuiltVersi
 }
 
 function keyOf(artifact: SnapshotArtifact): string {
-  return artifactKey(artifact.format, artifact.list, artifact.filter, artifact.mode);
+  return artifactKey(artifact.format, artifact.list, artifact.filter, artifact.format === "surge" ? artifact.mode : undefined);
 }
 
-async function encode(artifact: SnapshotArtifact, _codecs: Codecs): Promise<Uint8Array> {
+async function encode(artifact: SnapshotArtifact, codecs: Codecs): Promise<Uint8Array> {
   switch (artifact.format) {
     case "surge":
       return encoder.encode(artifact.text);
+    case "srs": {
+      const body = await codecs.deflate(artifact.payload);
+      const file = new Uint8Array(artifact.header.length + body.length);
+      file.set(artifact.header);
+      file.set(body, artifact.header.length);
+      return file;
+    }
+    case "mrs":
+      return codecs.zstd(artifact.payload);
   }
 }
 
@@ -112,8 +121,16 @@ function record(
   artifact: SnapshotArtifact,
   rules: Map<string, ModeCounts>,
   filters: Map<string, Record<string, ModeCounts>>,
-  _formats: Map<string, ListDetail["formats"]>
+  formats: Map<string, ListDetail["formats"]>
 ): void {
+  if (artifact.format !== "surge") {
+    // Binary formats are recorded for the whole list only; tag counts come from Surge.
+    if (artifact.filter !== null) return;
+    const counts = formats.get(artifact.list) ?? {};
+    counts[artifact.format] = { rules: artifact.rules, dropped: artifact.format === "mrs" ? artifact.dropped : 0 };
+    formats.set(artifact.list, counts);
+    return;
+  }
   if (artifact.filter === null) {
     const counts = rules.get(artifact.list) ?? zeroCounts();
     counts[artifact.mode] = artifact.rules;
