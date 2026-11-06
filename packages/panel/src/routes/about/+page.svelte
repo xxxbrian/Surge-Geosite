@@ -3,7 +3,9 @@
 	import { formatVersion } from '#lib/geosite.ts';
 	import { t } from '#lib/i18n.ts';
 
-	let { data } = $props();
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 	const lang = $derived(data.lang);
 
 	const surgeExample = `[Rule]
@@ -111,20 +113,20 @@ rules:
 			</p>
 			<pre>{mihomoExample}</pre>
 			<p>
-				mihomo 的 domain 行为只能表达域名，所以源文件里的关键词和正则会省略。每个列表页会显示省略了多少条；需要完整正则语义时，用
-				sing-box 的 <code>.srs</code>，或在 Surge 里选择 <code>full</code> 模式。
+				mihomo 的 domain 行为只能表达域名，所以源文件里的关键词和正则会省略。每个列表页会显示省略了多少条；需要保留源文件中的正则时，可以使用
+				sing-box 的 <code>.srs</code>。Surge 的三种模式都需要把正则转换为域名规则，无法保证保留所有正则的语义。
 			</p>
 		</section>
 
 		<section id="tags">
 			<h2>4. 标签与包含关系</h2>
 			<p>
-				上游用 <code>@tag</code> 给条目打标签。加上标签后缀只保留带该标签的条目：<code>google@cn</code>
-				只剩 <code>google.cn</code>，<code>apple@cn</code> 只剩中国大陆相关的域名。同一个列表可以有多个标签，列表页会显示全部标签和各自的条目数。
+				上游用 <code>@tag</code> 给条目打标签。加上标签后缀只保留带该标签的条目，例如 <code>google@cn</code>
+				只保留 <code>google</code> 中带 <code>@cn</code> 标签的条目。标签由上游维护，内容会随版本变化；列表页会显示可用标签和各自的条目数。
 			</p>
 			<p>
 				上游的 <code>include:</code> 关系在生成时已经展开。<code>google</code> 包含
-				<code>youtube</code>，所以引用 <code>google</code> 就覆盖了 <code>youtube</code>，不需要把两个都写进配置。每个列表页的侧栏会列出它包含的列表、被哪些列表包含，以及每条规则的来源文件。
+				<code>youtube</code>，所以引用 <code>google</code> 就覆盖了 <code>youtube</code>，不需要把两个都写进配置。每个列表页的侧栏会列出它包含的列表、被哪些列表包含，以及各来源文件贡献的条目数。
 			</p>
 		</section>
 
@@ -148,8 +150,8 @@ rules:
 					变成 <code>DOMAIN-WILDCARD,ad*.example.com</code>。它可能扩大匹配范围，但不会生成没有可注册域名锚点的过宽规则。
 				</li>
 				<li>
-					<code>full</code>：尽量转换。无法安全表达时会退化成后缀或通配符，极端情况下产生
-					<code>DOMAIN-WILDCARD,*</code>。覆盖最广，也最可能误匹配。
+					<code>full</code>：尝试更多后缀和通配符近似转换，可能扩大匹配范围。与其它模式一样，它仍会丢弃无法转换的正则，并过滤
+					<code>DOMAIN-WILDCARD,*</code> 这类过宽结果；它不代表完整的正则支持。
 				</li>
 			</ul>
 			<p>
@@ -254,23 +256,23 @@ rules:
 			<pre>{mihomoExample}</pre>
 			<p>
 				mihomo's domain behavior can only express domains, so keywords and regexes from the source are left out. Each
-				list page shows how many entries were dropped. When you need full regex semantics, use sing-box's
-				<code>.srs</code> or Surge's <code>full</code> mode.
+				list page shows how many entries were dropped. Use sing-box's <code>.srs</code> to retain source regexes.
+				All three Surge modes convert regexes into domain rules and cannot preserve every regex's meaning.
 			</p>
 		</section>
 
 		<section id="tags">
 			<h2>4. Tags and includes</h2>
 			<p>
-				Upstream marks entries with <code>@tag</code>. A tag suffix keeps only the tagged entries:
-				<code>google@cn</code> keeps just <code>google.cn</code>, and <code>apple@cn</code> keeps the mainland China
-				domains. A list can carry several tags; its page shows all of them with their entry counts.
+				Upstream marks entries with <code>@tag</code>. A tag suffix keeps only the tagged entries: for example,
+				<code>google@cn</code> keeps entries in <code>google</code> marked <code>@cn</code>. Upstream maintains the tags,
+				and their contents change between releases. Each list page shows the available tags with their entry counts.
 			</p>
 			<p>
 				Upstream <code>include:</code> relations are resolved when the rule set is built. <code>google</code> includes
 				<code>youtube</code>, so referencing <code>google</code> covers <code>youtube</code> as well; you do not need
 				both in your configuration. Each list page's sidebar names its includes, the lists that include it, and the
-				source file of each rule.
+				number of entries contributed by each source file.
 			</p>
 		</section>
 
@@ -296,9 +298,9 @@ rules:
 					without a registrable domain anchor.
 				</li>
 				<li>
-					<code>full</code>: convert as much as possible. Patterns that cannot be expressed safely fall back to a
-					suffix or a wildcard, and in the extreme to <code>DOMAIN-WILDCARD,*</code>. The widest coverage and the
-					highest chance of over-matching.
+					<code>full</code>: try more suffix and wildcard approximations, which may widen matches. Like the other
+					modes, it still drops unsupported regexes and filters over-broad results such as
+					<code>DOMAIN-WILDCARD,*</code>. It does not provide full regex support.
 				</li>
 			</ul>
 			<p>
