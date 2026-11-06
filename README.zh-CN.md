@@ -5,7 +5,8 @@
     中文 | <a href="./README.md">English</a>
   </p>
   <p>
-    <a href="https://surge.bojin.co"><strong>浏览全部规则集</strong></a>
+    <a href="https://surge.bojin.co"><strong>浏览全部规则集</strong></a> ·
+    <a href="https://surge.bojin.co/about">使用教程</a>
   </p>
 </div>
 

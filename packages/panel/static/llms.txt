@@ -9,6 +9,7 @@ This is a concise summary. For full API behavior, read [`/llms-full.txt`](https:
 ## Key Resources
 
 - [Full LLM reference](https://surge.bojin.co/llms-full.txt): endpoints, modes, tags, caching and errors.
+- [Guide](https://surge.bojin.co/about): client configuration, modes, regex conversion and updates.
 - [List directory](https://surge.bojin.co/): every list, with a page per list such as [google](https://surge.bojin.co/google).
 - [Manifest](https://surge.bojin.co/geosite-meta): every list with its tags and rule counts.
 

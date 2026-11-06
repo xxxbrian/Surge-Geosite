@@ -24,6 +24,7 @@
 		<span>{t(lang, 'usageLabel')}</span>
 		<code>{data.origin.replace(/^https?:\/\//, '')}/geosite/<i>&lt;{t(lang, 'usageList')}&gt;</i></code>
 		<span>{t(lang, 'usageHint')}</span>
+		<a class="guide" href="/about">{t(lang, 'guide')}</a>
 	</p>
 
 	<nav class="jump" aria-label={t(lang, 'indexNav')}>

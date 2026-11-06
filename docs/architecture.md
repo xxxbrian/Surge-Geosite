@@ -113,10 +113,12 @@ the upstream Go writers by `scripts/verify-formats`.
 - `/` lists every dataset as a link; `/<list>` is the page of one list, with its Surge, sing-box and
   mihomo URLs. Both render on the server
   only, and `static/enhance.js` adds live search, copying and in-place mode and tag switching.
+- `/about` is the guide: client configuration, modes and regex conversion, updates, metadata and the
+  data license.
 - The language is a cookie (`zh` by default, `en`), and so is the theme (`light` or `dark`, the
   system preference otherwise). URLs carry neither. Pages vary on `Cookie` and are cached at the
   edge for five minutes.
-- `/sitemap.xml` lists the home page and every list page; `/robots.txt` points at it.
+- `/sitemap.xml` lists the home page, the guide and every list page; `/robots.txt` points at it.
 
 ## Environments
 

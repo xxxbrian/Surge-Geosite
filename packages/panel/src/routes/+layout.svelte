@@ -66,5 +66,5 @@
 	<a class="open" href="https://github.com/xxxbrian/Surge-Geosite" rel="noopener" target="_blank">
 		<GitHubIcon />{t(lang, 'openSource')}
 	</a>
-	<span class="foot-nav"><a href="/llms.txt">llms.txt</a><a href="/sitemap.xml">sitemap.xml</a></span>
+	<span class="foot-nav"><a href="/about">{t(lang, 'guide')}</a><a href="/llms.txt">llms.txt</a><a href="/sitemap.xml">sitemap.xml</a></span>
 </footer>

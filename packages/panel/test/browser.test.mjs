@@ -61,6 +61,7 @@ test('home lists every rule set as a crawlable link', async () => {
 	// The footer credits Cloudflare and the project, not the upstream repository.
 	assert.match(body, /运行于 <span class="vendor">.*Cloudflare<\/span>/);
 	assert.match(body, /在 GitHub 上开源/);
+	assert.match(body, /<a class="guide" href="\/about">使用教程<\/a>/);
 	assert.doesNotMatch(body, /github\.com\/v2fly/);
 });
 
@@ -175,11 +176,34 @@ test('the theme toggle switches the palette in place and persists the choice', a
 	assert.equal(await html.getAttribute('data-theme'), 'light');
 });
 
+test('the guide teaches every client and the update model', async () => {
+	const { response, body } = await html('/about');
+	assert.equal(response.status, 200);
+	assert.equal(response.headers.get('vary'), 'cookie');
+	assert.match(body, /<title>Surge Geosite 使用教程：规则集、模式与标签<\/title>/);
+	assert.match(body, new RegExp(`<link rel="canonical" href="${ORIGIN}/about"`));
+	assert.match(body, /property="og:type" content="article"/);
+	assert.match(body, /"@type":"TechArticle"/);
+	assert.match(body, /RULE-SET,https:\/\/surge\.bojin\.co\/geosite\/google,PROXY/);
+	assert.match(body, /"format": "binary"/);
+	assert.match(body, /behavior: domain/);
+	assert.match(body, /MIT License/);
+	assert.match(body, /<a href="\/about">使用教程<\/a>/);
+
+	const english = await html('/about', { headers: { cookie: 'lang=en' } });
+	assert.match(english.body, /<html lang="en">/);
+	assert.match(english.body, /<title>Surge Geosite guide: rule sets, modes and tags<\/title>/);
+});
+
 test('robots.txt and the sitemap point at every page', async () => {
 	assert.equal((await html('/robots.txt')).body, `User-agent: *\nAllow: /\nSitemap: ${ORIGIN}/sitemap.xml\n`);
 	const { body } = await html('/sitemap.xml');
 	const locations = [...body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
-	assert.deepEqual(locations, [`${ORIGIN}/`, ...['0x0', 'category-ads-all', 'google', 'netflix', 'youtube'].map((name) => `${ORIGIN}/${name}`)]);
+	assert.deepEqual(locations, [
+		`${ORIGIN}/`,
+		`${ORIGIN}/about`,
+		...['0x0', 'category-ads-all', 'google', 'netflix', 'youtube'].map((name) => `${ORIGIN}/${name}`)
+	]);
 });
 
 test('search filters the directory as you type', async (t) => {
@@ -235,8 +259,19 @@ test('mode and tag switches update the links, counts and preview in place', asyn
 	assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `${ORIGIN}/geosite-mrs/google`);
 });
 
+test('short list pages keep the column divider to the bottom', async (t) => {
+	const page = await open(t, '/netflix');
+	const heights = await page.evaluate(() => {
+		const height = (selector) => document.querySelector(selector).getBoundingClientRect().height;
+		return { main: height('main.list'), doc: height('.doc'), side: height('.side') };
+	});
+	assert.ok(heights.main > 300);
+	assert.ok(Math.abs(heights.doc - heights.main) < 0.5, JSON.stringify(heights));
+	assert.ok(Math.abs(heights.side - heights.main) < 0.5, JSON.stringify(heights));
+});
+
 test('phone layouts do not scroll sideways', async (t) => {
-	for (const pathname of ['/', '/google']) {
+	for (const pathname of ['/', '/google', '/about']) {
 		const page = await open(t, pathname, { width: 390, height: 844 });
 		assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390, pathname);
 		// Every index label and copy button stays on one line, the size of its neighbours.

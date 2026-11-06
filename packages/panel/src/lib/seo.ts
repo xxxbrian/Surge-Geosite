@@ -7,6 +7,7 @@ export interface PageMeta {
 	description: string;
 	canonical: string;
 	jsonLd: unknown;
+	ogType?: 'website' | 'article';
 }
 
 export function homeMeta(lang: Lang, origin: string, manifest: Manifest): PageMeta {
@@ -57,6 +58,50 @@ export function listMeta(lang: Lang, origin: string, detail: ListDetail): PageMe
 			itemListElement: [
 				{ '@type': 'ListItem', position: 1, name: 'Surge Geosite', item: `${origin}/` },
 				{ '@type': 'ListItem', position: 2, name: detail.name, item: `${origin}/${detail.name}` }
+			]
+		}
+	};
+}
+
+export function aboutMeta(lang: Lang, origin: string, manifest: Manifest): PageMeta {
+	const lists = formatNumber(manifest.stats.lists);
+	const zh = lang === 'zh';
+	const url = `${origin}/about`;
+	const title = zh ? 'Surge Geosite 使用教程：规则集、模式与标签' : 'Surge Geosite guide: rule sets, modes and tags';
+	const description = zh
+		? `Surge、sing-box 和 mihomo 的配置方法，strict、balanced、full 三种正则转换，@标签 过滤，以及 ${lists} 个规则集如何跟随 v2fly/domain-list-community 更新。`
+		: `How to use ${lists} rule sets with Surge, sing-box and mihomo, how strict, balanced and full convert regexes, tag filters, and how releases follow v2fly/domain-list-community.`;
+	return {
+		title,
+		description,
+		canonical: url,
+		ogType: 'article',
+		jsonLd: {
+			'@context': 'https://schema.org',
+			'@graph': [
+				{
+					'@type': 'TechArticle',
+					headline: title,
+					description,
+					url,
+					inLanguage: lang === 'zh' ? 'zh-CN' : 'en',
+					author: { '@type': 'Organization', name: 'Surge Geosite', url: `${origin}/` },
+					isPartOf: { '@type': 'WebSite', name: 'Surge Geosite', url: `${origin}/` },
+					about: {
+						'@type': 'WebApplication',
+						name: 'Surge Geosite',
+						applicationCategory: 'DeveloperApplication',
+						operatingSystem: 'Any',
+						url: `${origin}/`
+					}
+				},
+				{
+					'@type': 'BreadcrumbList',
+					itemListElement: [
+						{ '@type': 'ListItem', position: 1, name: 'Surge Geosite', item: `${origin}/` },
+						{ '@type': 'ListItem', position: 2, name: zh ? '使用教程' : 'Guide', item: url }
+					]
+				}
 			]
 		}
 	};

@@ -5,7 +5,8 @@
     English | <a href="./README.zh-CN.md">中文</a>
   </p>
   <p>
-    <a href="https://surge.bojin.co"><strong>Browse the lists</strong></a>
+    <a href="https://surge.bojin.co"><strong>Browse the lists</strong></a> ·
+    <a href="https://surge.bojin.co/about">Guide</a>
   </p>
 </div>
 
