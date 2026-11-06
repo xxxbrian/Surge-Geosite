@@ -8,7 +8,6 @@
     "typecheck": "pnpm -r typecheck",
     "check": "pnpm typecheck && pnpm test",
     "build:real": "pnpm --filter @surge-geosite/cli build && node ./packages/cli/dist/index.js build --data-dir ./domain-list-community/data --out-dir ./out",
-    "build:sample": "pnpm --filter @surge-geosite/cli build && node ./packages/cli/dist/index.js build --data-dir ./domain-list-community/data --list google,github --out-dir ./out-sample",
     "panel:dev": "pnpm --filter @surge-geosite/panel run dev",
     "panel:build": "pnpm --filter @surge-geosite/panel run build",
     "panel:deploy": "pnpm --filter @surge-geosite/panel run cf:deploy",

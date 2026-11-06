@@ -26,6 +26,9 @@ importers:
       '@surge-geosite/core':
         specifier: workspace:*
         version: link:../core
+      '@surge-geosite/store':
+        specifier: workspace:*
+        version: link:../store
 
   packages/core:
     dependencies:

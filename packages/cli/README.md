@@ -1,24 +1,23 @@
 # @surge-geosite/cli
 
-Development/debug helper for generating geosite artifacts locally.
+Builds and inspects versions locally, in the same layout the worker keeps in R2
+(`state/latest.json`, `versions/<tag>/…`; see `@surge-geosite/store`).
 
-## Command
+## Commands
 
-- `surge-geosite build --data-dir <dir> [--list <a,b,c>] [--out-dir <dir>]`
+```sh
+# From a domain-list-community data directory (tag defaults to "local")
+surge-geosite build --data-dir ./domain-list-community/data [--tag <tag>] [--out-dir out]
 
-## Output Layout
+# From an upstream release source archive (tag taken from its root directory)
+surge-geosite build --archive domain-list-community-<tag>.tar.gz [--out-dir out]
 
-- `<out>/meta.json`
-- `<out>/index/geosite.json`
-- `<out>/rules/strict/<list>.txt`
-- `<out>/rules/balanced/<list>.txt`
-- `<out>/rules/full/<list>.txt`
-- `<out>/resolved/<list>.json`
-- `<out>/stats/global.json`
-- `<out>/stats/lists/<list>.json`
+surge-geosite show manifest
+surge-geosite show list google
+surge-geosite show surge google@cn --mode strict
+surge-geosite show srs google > google.srs
+surge-geosite show mrs google > google.mrs
+```
 
-`balanced` is the default serving mode.
-
-`index/geosite.json` is a compact `{ [listName]: filters[] }` index.
-
-Each build, including `--list`, replaces the generated dataset set and removes previously generated lists omitted from this build. Use separate output directories for independent subsets.
+`build` makes the new version current and keeps the previous one, like the worker. `show` reads the
+current version unless `--tag` is given.

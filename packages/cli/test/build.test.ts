@@ -1,83 +1,88 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { Writable } from "node:stream";
+import { gzipSync, inflateSync, zstdDecompressSync } from "node:zlib";
 
-import { describe, expect, test } from "vitest";
+import { writeTar } from "@surge-geosite/store";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { runCli } from "../src/index.js";
 
-describe("runCli build", () => {
-  test("generates all mode artifacts and stats", async () => {
-    const root = await mkdtemp(path.join(tmpdir(), "geosite-build-"));
-    const dataDir = path.join(root, "data");
-    const outDir = path.join(root, "out");
+let root: string;
 
-    await mkdir(dataDir, { recursive: true });
-    await writeFile(path.join(dataDir, "demo"), "domain:example.com\nregexp:(^|\\.)netflix\\.com$\n", "utf8");
+beforeEach(async () => {
+  root = await mkdtemp(path.join(tmpdir(), "geosite-cli-"));
+  vi.spyOn(console, "log").mockImplementation(() => undefined);
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
 
-    const code = await runCli(["build", "--data-dir", dataDir, "--out-dir", outDir]);
-    expect(code).toBe(0);
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await rm(root, { recursive: true, force: true });
+});
 
-    const balanced = await readFile(path.join(outDir, "rules", "balanced", "demo.txt"), "utf8");
-    const strict = await readFile(path.join(outDir, "rules", "strict", "demo.txt"), "utf8");
-    const full = await readFile(path.join(outDir, "rules", "full", "demo.txt"), "utf8");
-    const resolved = await readFile(path.join(outDir, "resolved", "demo.json"), "utf8");
-    const meta = await readFile(path.join(outDir, "meta.json"), "utf8");
-    const globalStats = await readFile(path.join(outDir, "stats", "global.json"), "utf8");
+async function dataDir(lists: Record<string, string>): Promise<string> {
+  const dir = path.join(root, `data-${Object.keys(lists).join("-")}`);
+  await mkdir(dir, { recursive: true });
+  for (const [name, text] of Object.entries(lists)) await writeFile(path.join(dir, name), text);
+  return dir;
+}
 
-    expect(strict).toContain("DOMAIN-SUFFIX,netflix.com");
-    expect(balanced).toContain("DOMAIN-SUFFIX,netflix.com");
-    expect(full).toContain("DOMAIN-SUFFIX,netflix.com");
-    expect(resolved).toContain("\"type\": \"domain\"");
-    expect(meta).toContain('"defaultMode": "balanced"');
-    expect(globalStats).toContain('"lists": 1');
+async function show(args: string[]): Promise<{ code: number; body: Buffer }> {
+  const chunks: Buffer[] = [];
+  const out = new Writable({ write(chunk, _encoding, done) { chunks.push(Buffer.from(chunk)); done(); } });
+  const code = await runCli(["show", "--out-dir", path.join(root, "out"), ...args], out);
+  return { code, body: Buffer.concat(chunks) };
+}
+
+describe("build", () => {
+  test("writes a version from a data directory and serves every format", async () => {
+    const data = await dataDir({ demo: "# Demo list used by the command line tests.\n\nexample.com\ncn.example.org @cn\nregexp:^cdn[0-9]+\\.example\\.io$\n" });
+    expect(await runCli(["build", "--data-dir", data, "--out-dir", path.join(root, "out")])).toBe(0);
+    expect(await readdir(path.join(root, "out", "versions"))).toEqual(["local"]);
+
+    expect((await show(["surge", "demo@cn"])).body.toString()).toBe("DOMAIN-SUFFIX,cn.example.org\n");
+    expect((await show(["surge", "demo", "--mode", "strict"])).body.toString()).toBe("DOMAIN-SUFFIX,cn.example.org\nDOMAIN-SUFFIX,example.com\n");
+
+    const srs = (await show(["srs", "demo"])).body;
+    expect([...srs.subarray(0, 4)]).toEqual([0x53, 0x52, 0x53, 1]);
+    expect(inflateSync(srs.subarray(4))[0]).toBe(1);
+    expect(zstdDecompressSync((await show(["mrs", "demo"])).body).subarray(0, 4).toString("latin1")).toBe("MRS\u0001");
+
+    const detail = JSON.parse((await show(["list", "demo"])).body.toString());
+    expect(detail).toMatchObject({ name: "demo", description: "Demo list used by the command line tests.", tag: "local" });
+    expect(JSON.parse((await show(["manifest"])).body.toString())).toMatchObject({ tag: "local", stats: { lists: 1 } });
+  });
+
+  test("takes the tag from an upstream archive and keeps two versions", async () => {
+    const out = path.join(root, "out");
+    for (const tag of ["20260101000000", "20260102000000", "20260103000000"]) {
+      const archive = path.join(root, `${tag}.tar.gz`);
+      const tar = writeTar([{ path: `domain-list-community-${tag}/data/demo`, data: new TextEncoder().encode(`${tag}.example\n`) }]);
+      await writeFile(archive, gzipSync(tar));
+      expect(await runCli(["build", "--archive", archive, "--out-dir", out])).toBe(0);
+    }
+    expect((await readdir(path.join(out, "versions"))).sort()).toEqual(["20260102000000", "20260103000000"]);
+    expect((await show(["surge", "demo"])).body.toString()).toBe("DOMAIN-SUFFIX,20260103000000.example\n");
+    expect((await show(["surge", "demo", "--tag", "20260102000000"])).body.toString()).toBe("DOMAIN-SUFFIX,20260102000000.example\n");
+  });
+
+  test("rejects ambiguous sources and invalid tags", async () => {
+    const data = await dataDir({ demo: "example.com\n" });
+    expect(await runCli(["build", "--out-dir", path.join(root, "out")])).toBe(1);
+    expect(await runCli(["build", "--data-dir", data, "--archive", "x.tar.gz"])).toBe(1);
+    expect(await runCli(["build", "--data-dir", data, "--tag", "../escape", "--out-dir", path.join(root, "out")])).toBe(1);
   });
 });
 
-
-test("rebuild removes obsolete manifest artifacts and preserves unrelated files", async () => {
-  const root = await mkdtemp(path.join(tmpdir(), "geosite-rebuild-"));
-  const dataDir = path.join(root, "data");
-  const outDir = path.join(root, "out");
-  try {
-    await mkdir(dataDir);
-    await writeFile(path.join(dataDir, "alpha"), "example.com\n");
-    await writeFile(path.join(dataDir, "beta"), "example.org\n");
-    expect(await runCli(["build", "--data-dir", dataDir, "--out-dir", outDir])).toBe(0);
-    await writeFile(path.join(outDir, "notes.txt"), "keep me");
-    await rm(path.join(dataDir, "beta"));
-    expect(await runCli(["build", "--data-dir", dataDir, "--out-dir", outDir])).toBe(0);
-    for (const relative of ["rules/strict/beta.txt", "rules/balanced/beta.txt", "rules/full/beta.txt", "resolved/beta.json", "stats/lists/beta.json"]) {
-      await expect(readFile(path.join(outDir, relative))).rejects.toMatchObject({ code: "ENOENT" });
-    }
-    expect(JSON.parse(await readFile(path.join(outDir, "index/geosite.json"), "utf8"))).toEqual({ alpha: [] });
-    expect(await readFile(path.join(outDir, "notes.txt"), "utf8")).toBe("keep me");
-    await writeFile(path.join(outDir, "index/geosite.json"), JSON.stringify({ "../../notes": [] }));
-    await expect(runCli(["build", "--data-dir", dataDir, "--out-dir", outDir])).rejects.toThrow("invalid list name");
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
-
-
-test("counts each normalized dataset only once", async () => {
-  const root = await mkdtemp(path.join(tmpdir(), "geosite-duplicates-"));
-  try {
-    const dataDir = path.join(root, "data");
-    const outDir = path.join(root, "out");
-    await mkdir(dataDir);
-    await writeFile(path.join(dataDir, "alpha"), "example.com\n");
-    expect(await runCli(["build", "--data-dir", dataDir, "--out-dir", outDir, "--list", "alpha,ALPHA,alpha"])).toBe(0);
-    expect(JSON.parse(await readFile(path.join(outDir, "meta.json"), "utf8")).lists).toBe(1);
-    expect(JSON.parse(await readFile(path.join(outDir, "stats/global.json"), "utf8")).lists).toBe(1);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
-
-
-test.each([
-  ["--list"], ["--list=,,,"], ["--list="], ["--out-dir"], ["--out-dir="], ["--data-dir"]
-])("rejects missing or empty build option %j before accessing inputs", async (...args) => {
-  expect(await runCli(["build", "--data-dir", "/missing/should-not-be-read", ...args])).toBe(1);
+describe("show", () => {
+  test("reports missing versions and artifacts", async () => {
+    expect((await show(["manifest"])).code).toBe(1);
+    await runCli(["build", "--data-dir", await dataDir({ demo: "example.com\n" }), "--out-dir", path.join(root, "out")]);
+    expect((await show(["surge", "missing"])).code).toBe(1);
+    expect((await show(["srs", "demo@cn"])).code).toBe(1);
+    expect((await show(["surge", "demo", "--mode", "loose"])).code).toBe(1);
+    expect((await show(["list"])).code).toBe(1);
+  });
 });

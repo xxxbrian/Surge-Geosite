@@ -9,11 +9,12 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "pnpm --filter @surge-geosite/core build && tsc -p tsconfig.json",
-    "typecheck": "pnpm --filter @surge-geosite/core build && tsc -p tsconfig.json --noEmit",
+    "build": "pnpm --filter @surge-geosite/store build && tsc -p tsconfig.json",
+    "typecheck": "pnpm --filter @surge-geosite/store build && tsc -p tsconfig.json --noEmit",
     "test": "pnpm run build && vitest run"
   },
   "dependencies": {
-    "@surge-geosite/core": "workspace:*"
+    "@surge-geosite/core": "workspace:*",
+    "@surge-geosite/store": "workspace:*"
   }
 }
