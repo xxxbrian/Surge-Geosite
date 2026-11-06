@@ -1,4 +1,4 @@
-import type { ListDetail, Manifest } from '@surge-geosite/store';
+import type { ListPageData, Manifest } from '@surge-geosite/store';
 
 import { formatNumber, type Lang } from '#lib/i18n.ts';
 
@@ -33,10 +33,10 @@ export function homeMeta(lang: Lang, origin: string, manifest: Manifest): PageMe
 	};
 }
 
-export function listMeta(lang: Lang, origin: string, detail: ListDetail): PageMeta {
+export function listMeta(lang: Lang, origin: string, { detail, includes: related }: ListPageData): PageMeta {
 	const rules = formatNumber(detail.rules.balanced);
 	const tags = detail.tags.map((tag) => `@${tag.name}`);
-	const includes = detail.includes.map((item) => item.name);
+	const includes = related.map((item) => item.name);
 	const shown = includes.slice(0, 3);
 	const description =
 		lang === 'zh'

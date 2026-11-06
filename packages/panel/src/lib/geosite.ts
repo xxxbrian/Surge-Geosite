@@ -1,7 +1,6 @@
 export const MODES = ['strict', 'balanced', 'full'] as const;
 export type Mode = (typeof MODES)[number];
 export const DEFAULT_MODE: Mode = 'balanced';
-export const PREVIEW_LINES = 200;
 
 export function isMode(value: string | null | undefined): value is Mode {
 	return MODES.includes(value as Mode);
@@ -66,9 +65,4 @@ export function groupByInitial<T extends { name: string }>(items: readonly T[]):
 export function formatVersion(tag: string): string {
 	const match = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})\d{2}$/.exec(tag);
 	return match ? `${match[1]}-${match[2]}-${match[3]} ${match[4]}:${match[5]}` : tag;
-}
-
-export function firstLines(text: string, limit: number): { lines: string[]; total: number } {
-	const all = text.split('\n').filter((line) => line.length > 0);
-	return { lines: all.slice(0, limit), total: all.length };
 }

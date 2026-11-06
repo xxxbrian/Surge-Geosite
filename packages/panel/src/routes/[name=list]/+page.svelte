@@ -34,11 +34,11 @@
 		<p class="facts">
 			<span><b data-rule-count>{formatNumber(ruleCount)}</b> {t(lang, 'rulesCount', { n: '' }).trim()}</span>
 			{#if detail.tags.length}<span>{t(lang, 'tagsCount', { n: detail.tags.length })}</span>{/if}
-			{#if detail.includes.length}<span>{t(lang, 'includesCount', { n: detail.includes.length })}</span>{/if}
+			{#if data.includes.length}<span>{t(lang, 'includesCount', { n: data.includes.length })}</span>{/if}
 			<span>{t(lang, 'upstream', { v: formatVersion(detail.tag) })}</span>
 		</p>
 
-		<div class="controls" data-sveltekit-reset="false">
+		<div class="controls" data-sveltekit-reset="false" data-sveltekit-preload-data="tap">
 			<div class="control">
 				<span class="label">{t(lang, 'mode')}</span>
 				<span class="seg">
@@ -70,7 +70,7 @@
 					<RuleUrl {client} url={clientUrl(client.key, data.origin, data.mode, detail.name, data.tag)} {lang} />
 				{/each}
 			</ul>
-			{#if detail.formats.mrs?.dropped}<p class="hint">{t(lang, 'mrsDropped', { n: detail.formats.mrs.dropped })}</p>{/if}
+			{#if detail.mrsDropped}<p class="hint">{t(lang, 'mrsDropped', { n: detail.mrsDropped })}</p>{/if}
 		</div>
 
 		<section class="sec">
@@ -92,7 +92,7 @@
 			<section class="sec">
 				<h2><span>{t(lang, 'sources')}</span></h2>
 				<ul class="bars">
-					{#each detail.sources.slice(0, 12) as source (source.name)}
+					{#each detail.sources as source (source.name)}
 						<li>
 							<a href="/{source.name}">{source.name}</a>
 							<i style="width: {Math.max(2, (source.entries / maxSource) * 100)}%"></i>

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { clientUrl, displayUrl, firstLines, formatVersion, groupByInitial, ruleUrl } from '../src/lib/geosite.ts';
+import { clientUrl, displayUrl, formatVersion, groupByInitial, ruleUrl } from '../src/lib/geosite.ts';
 import { t } from '../src/lib/i18n.ts';
 import { inlineJson } from '../src/lib/seo.ts';
 
@@ -33,11 +33,6 @@ test('groups names by initial with digits first under #', () => {
 test('formats release tags as dates', () => {
 	expect(formatVersion('20261104112839')).toBe('2026-11-04 11:28');
 	expect(formatVersion('local')).toBe('local');
-});
-
-test('previews count every non-empty line', () => {
-	expect(firstLines('a\nb\nc\n', 2)).toEqual({ lines: ['a', 'b'], total: 3 });
-	expect(firstLines('', 2)).toEqual({ lines: [], total: 0 });
 });
 
 test('messages interpolate formatted numbers', () => {

@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import type { ListDetail, Manifest } from '@surge-geosite/store';
+import type { ListPageData, Manifest } from '@surge-geosite/store';
 
 import { listId, type Mode } from '#lib/geosite.ts';
 
@@ -47,17 +47,11 @@ export async function getManifest(): Promise<{ manifest: Manifest; checkedAt: st
 	return next;
 }
 
-export async function getDetail(name: string): Promise<ListDetail | null> {
-	const response = await callApi(`/geosite-meta/${encodeURIComponent(name)}`);
+export async function getListPage(mode: Mode, name: string, tag: string | null): Promise<ListPageData | null> {
+	const response = await callApi(`/geosite-meta/page/${mode}/${encodeURIComponent(listId(name, tag))}`);
 	if (response.status === 404) return null;
 	if (!response.ok) throw new ApiUnavailableError(response.status);
-	return (await response.json()) as ListDetail;
-}
-
-export async function getRules(mode: Mode, name: string, tag: string | null): Promise<string> {
-	const response = await callApi(`/geosite/${mode}/${encodeURIComponent(listId(name, tag))}`);
-	if (!response.ok) throw new ApiUnavailableError(response.status);
-	return response.text();
+	return (await response.json()) as ListPageData;
 }
 
 /** Test hook: forget the remembered manifest. */

@@ -1,9 +1,9 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
 
-import { ApiUnavailableError, getManifest, resetApiCache, site } from '../src/lib/server/api.ts';
+import { ApiUnavailableError, getListPage, getManifest, resetApiCache, site } from '../src/lib/server/api.ts';
 
-const manifest = { schema: 1, tag: 'v1', builtAt: '2026-01-01T00:00:00.000Z', stats: {}, lists: [] };
+const manifest = { schema: 2, tag: 'v1', builtAt: '2026-01-01T00:00:00.000Z', stats: {}, lists: [] };
 let requests: Array<string | null>;
 
 beforeEach(() => {
@@ -29,6 +29,21 @@ test('revalidates the remembered manifest with its ETag', async () => {
 test('reports an unavailable API', async () => {
 	env.GEOSITE_API.fetch = async () => new Response('not ready', { status: 503 });
 	await expect(getManifest()).rejects.toBeInstanceOf(ApiUnavailableError);
+});
+
+test('loads page data with one request and encodes the tag selector', async () => {
+	const calls: string[] = [];
+	const page = { detail: { name: 'google' }, preview: { lines: [], total: 0 } };
+	env.GEOSITE_API.fetch = async (input) => {
+		calls.push(String(input));
+		return Response.json(page);
+	};
+	expect(await getListPage('strict', 'google', 'cn')).toEqual(page);
+	expect(calls).toEqual(['https://geosite.internal/geosite-meta/page/strict/google%40cn']);
+	env.GEOSITE_API.fetch = async () => new Response(null, { status: 404 });
+	expect(await getListPage('balanced', 'missing', null)).toBeNull();
+	env.GEOSITE_API.fetch = async () => new Response(null, { status: 503 });
+	await expect(getListPage('balanced', 'google', null)).rejects.toBeInstanceOf(ApiUnavailableError);
 });
 
 test('normalizes the configured origin', () => {
