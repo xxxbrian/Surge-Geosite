@@ -1,24 +1,43 @@
 # @surge-geosite/panel
 
-SvelteKit SSR panel for Surge Geosite.
+The website at `surge.bojin.co`, built with SvelteKit 3 on Cloudflare Workers.
 
-## Routes
+## Pages
 
-- `/:lang/` where `lang = zh | en`
-- Root `/` redirects to locale based on `Accept-Language`
-- `/geosite*` proxy endpoints for local development and SSR data fetching
+- `/`: every list, grouped by initial, as plain links, with a one-line usage reference.
+  `?q=` hides lists whose names do not contain the query.
+- `/<list>`: one page per list: description, Surge rule line with mode and tag switches,
+  sing-box and mihomo links, a preview of the first 200 rules, rule origins and inclusions.
+  `?mode=` and `?tag=` select what the page shows; the canonical URL is always `/<list>`.
+- `/sitemap.xml`, `/robots.txt`, `/llms.txt`.
+
+Pages render on the server only (`csr = false`); no framework code ships to the browser.
+`static/enhance.js` adds live search, copying and in-place mode and tag switches, and every one of
+those also works without it through plain links and forms.
+
+The interface language comes from the `lang` cookie (`zh` by default, `en`), set by the switch in
+the header through `POST /settings/lang`. URLs never carry a language.
+
+## Data
+
+Pages read the API worker through the `GEOSITE_API` service binding: `/geosite-meta` for the
+manifest (revalidated with its ETag), `/geosite-meta/<list>` for details and `/geosite/<mode>/<list>`
+for previews. In production the API worker's route owns `/geosite*`; during development the panel
+forwards those paths to the binding.
+
+Responses carry `Cache-Control: public, max-age=60, s-maxage=300` and `Vary: Cookie`, and Workers
+Caching keeps them at the edge.
+
+## Configuration
+
+`wrangler.toml` defines production (route `surge.bojin.co/*`) and `staging` (custom domain
+`v3.surge.bojin.co`, bound to `surge-geosite-staging`, with `NOINDEX=1` adding `x-robots-tag: noindex`
+and a disallowing `robots.txt`). `SITE_ORIGIN` sets canonical and rule URLs.
 
 ## Scripts
 
-- `pnpm --filter @surge-geosite/panel run dev`
-- `pnpm --filter @surge-geosite/panel run typecheck`
-- `pnpm --filter @surge-geosite/panel run build`
-- `pnpm --filter @surge-geosite/panel run cf:deploy`
-
-## Cloudflare
-
-`wrangler.toml` deploys the SvelteKit Cloudflare output:
-
-- `main = ".svelte-kit/cloudflare/_worker.js"`
-- `assets.directory = ".svelte-kit/cloudflare"`
-- `services.GEOSITE_API -> surge-geosite` (required internal service binding)
+- `pnpm dev`: development server with emulated bindings
+- `pnpm test`: unit tests, type check and build
+- `pnpm test:browser`: the built panel and the bundled API worker in local workerd, checked over
+  HTTP and in Chromium (`SCREENSHOT_DIR=…` keeps screenshots)
+- `pnpm cf:deploy`, `pnpm cf:deploy:staging`

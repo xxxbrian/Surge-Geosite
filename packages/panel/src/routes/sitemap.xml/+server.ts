@@ -1,0 +1,20 @@
+import { getManifest, site } from '#lib/server/api.ts';
+
+import type { RequestHandler } from './$types';
+
+export const GET: RequestHandler = async () => {
+	const { origin } = site();
+	const { manifest } = await getManifest();
+	const urls = [`${origin}/`, ...manifest.lists.map((list) => `${origin}/${list.name}`)];
+	const body =
+		'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+		urls.map((url) => `  <url><loc>${escapeXml(url)}</loc></url>\n`).join('') +
+		'</urlset>\n';
+	return new Response(body, {
+		headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' }
+	});
+};
+
+function escapeXml(value: string): string {
+	return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}

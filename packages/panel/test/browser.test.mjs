@@ -1,0 +1,180 @@
+// Run with: pnpm --filter @surge-geosite/panel test:browser
+// Serves the built panel and the bundled API worker in local workerd and checks the pages
+// over HTTP and in Chromium. SCREENSHOT_DIR keeps screenshots for review.
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+
+import { ORIGIN, startStack } from './stack.mjs';
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
+let stack;
+let browser;
+
+before(async () => {
+	stack = await startStack();
+	browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHROMIUM_CHANNEL });
+});
+after(async () => {
+	await browser?.close();
+	await stack?.stop();
+});
+
+async function html(pathname, init) {
+	const response = await stack.fetch(pathname, init);
+	return { response, body: await response.text() };
+}
+
+async function open(t, pathname, viewport = { width: 1280, height: 900 }) {
+	const page = await browser.newPage({ viewport });
+	t.after(() => page.close());
+	const errors = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+	t.after(() => assert.deepEqual(errors, []));
+	await page.goto(new URL(pathname, stack.url).href);
+	return page;
+}
+
+async function screenshot(page, name) {
+	if (!process.env.SCREENSHOT_DIR) return;
+	await mkdir(process.env.SCREENSHOT_DIR, { recursive: true });
+	await page.screenshot({ path: path.join(process.env.SCREENSHOT_DIR, `${name}.png`), fullPage: true });
+}
+
+test('home lists every dataset as a crawlable link', async () => {
+	const { response, body } = await html('/');
+	assert.equal(response.status, 200);
+	assert.equal(response.headers.get('vary'), 'cookie');
+	assert.match(response.headers.get('cache-control'), /s-maxage=300/);
+	assert.match(body, /<html lang="zh-CN">/);
+	assert.match(body, /<title>Surge Geosite：v2fly geosite 转 Surge 规则集<\/title>/);
+	assert.match(body, new RegExp(`<link rel="canonical" href="${ORIGIN}/"`));
+	assert.match(body, /"@type":"WebSite"/);
+	for (const name of ['0x0', 'category-ads-all', 'google', 'netflix', 'youtube']) {
+		assert.match(body, new RegExp(`<a href="/${name}">`));
+	}
+	// Server-rendered only: the page script and structured data are the only scripts.
+	const scripts = [...body.matchAll(/<script[^>]*>/g)].map((match) => match[0]);
+	assert.deepEqual(scripts.sort(), ['<script src="/enhance.js" defer>', '<script type="application/ld+json">']);
+});
+
+test('dataset pages describe the list and default to balanced', async () => {
+	const { response, body } = await html('/google');
+	assert.equal(response.status, 200);
+	assert.match(body, /<title>google · Surge 规则集 \| Surge Geosite<\/title>/);
+	assert.match(body, new RegExp(`<link rel="canonical" href="${ORIGIN}/google"`));
+	assert.match(body, /List of all domains being operated by Google Inc\./);
+	assert.match(body, new RegExp(`RULE-SET,${ORIGIN}/geosite/google,PROXY`));
+	assert.match(body, /<a href="\/youtube">youtube/);
+	assert.match(body, /查看全部 246 条/);
+
+	const filtered = await html('/google?mode=strict&tag=cn');
+	assert.match(filtered.body, new RegExp(`RULE-SET,${ORIGIN}/geosite/strict/google@cn,DIRECT`));
+	assert.match(filtered.body, new RegExp(`<link rel="canonical" href="${ORIGIN}/google"`));
+	assert.match(filtered.body, /DOMAIN-SUFFIX,google\.cn/);
+	assert.doesNotMatch(filtered.body, /DOMAIN-SUFFIX,google\.com/);
+
+	assert.match((await html('/category-ads-all')).body, new RegExp(`RULE-SET,${ORIGIN}/geosite/category-ads-all,REJECT`));
+	const missing = await html('/not-a-list');
+	assert.equal(missing.response.status, 404);
+	assert.match(missing.body, /<meta name="robots" content="noindex"/);
+	assert.equal((await html('/Google')).response.status, 404);
+});
+
+test('a search query hides other lists without removing them', async () => {
+	const { body } = await html('/?q=goo');
+	assert.match(body, /<li data-name="google">/);
+	assert.match(body, /<li data-name="netflix" hidden="">/);
+	const none = await html('/?q=zzz');
+	assert.match(none.body, /没有名称包含“zzz”的数据集/);
+});
+
+test('the language switch stores a cookie and keeps the URL', async () => {
+	const form = new URLSearchParams({ lang: 'en', back: '/google?tag=cn' });
+	const response = await stack.fetch('/settings/lang', {
+		method: 'POST',
+		body: form,
+		headers: { 'content-type': 'application/x-www-form-urlencoded', origin: ORIGIN },
+		redirect: 'manual'
+	});
+	assert.equal(response.status, 303);
+	assert.equal(response.headers.get('location'), '/google?tag=cn');
+	const cookie = response.headers.get('set-cookie');
+	assert.match(cookie, /^lang=en;/);
+
+	const english = await html('/google', { headers: { cookie: 'lang=en' } });
+	assert.match(english.body, /<html lang="en">/);
+	assert.match(english.body, /<title>google · Surge rule set \| Surge Geosite<\/title>/);
+
+	const offsite = await stack.fetch('/settings/lang', {
+		method: 'POST',
+		body: new URLSearchParams({ lang: 'zh', back: '//evil.test/' }),
+		headers: { 'content-type': 'application/x-www-form-urlencoded', origin: ORIGIN },
+		redirect: 'manual'
+	});
+	assert.equal(offsite.headers.get('location'), '/');
+});
+
+test('robots.txt and the sitemap point at every page', async () => {
+	assert.equal((await html('/robots.txt')).body, `User-agent: *\nAllow: /\nSitemap: ${ORIGIN}/sitemap.xml\n`);
+	const { body } = await html('/sitemap.xml');
+	const locations = [...body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+	assert.deepEqual(locations, [`${ORIGIN}/`, ...['0x0', 'category-ads-all', 'google', 'netflix', 'youtube'].map((name) => `${ORIGIN}/${name}`)]);
+});
+
+test('search filters the directory as you type', async (t) => {
+	const page = await open(t, '/');
+	await screenshot(page, 'home-desktop');
+	await page.getByRole('searchbox').fill('net');
+	await page.waitForFunction(() => location.search === '?q=net');
+	assert.equal(await page.locator('[data-name]:visible').count(), 1);
+	assert.equal(await page.locator('[data-group-link]:visible').count(), 1);
+	await page.getByRole('searchbox').fill('');
+	assert.equal(await page.locator('[data-name]:visible').count(), 5);
+	await page.getByRole('searchbox').fill('youtube');
+	await page.getByRole('searchbox').press('Enter');
+	await page.waitForURL('**/youtube');
+});
+
+test('mode and tag switches update the rule line, counts and preview in place', async (t) => {
+	const page = await open(t, '/google');
+	await screenshot(page, 'list-desktop');
+	const line = page.locator('[data-line]');
+	assert.equal(await page.locator('[data-preview]').evaluate((element) => element.textContent.split('\n').length), 200);
+
+	await page.locator('[data-tag-link="cn"]').click();
+	await page.waitForFunction(() => document.querySelector('[data-preview]').textContent === 'DOMAIN-SUFFIX,google.cn');
+	assert.equal(await line.textContent(), `RULE-SET,${ORIGIN}/geosite/google@cn,DIRECT`);
+	assert.equal(new URL(page.url()).search, '?tag=cn');
+	assert.equal(await page.locator('[data-more]').isHidden(), true);
+	assert.equal(await page.locator('[data-tag-link="cn"]').getAttribute('aria-current'), 'true');
+	assert.equal(await page.locator('[data-binary-link="srs"]').getAttribute('href'), `${ORIGIN}/geosite-srs/google@cn`);
+
+	await page.locator('[data-mode-link="strict"]').click();
+	await page.waitForFunction(() => location.search === '?mode=strict&tag=cn');
+	assert.equal(await line.textContent(), `RULE-SET,${ORIGIN}/geosite/strict/google@cn,DIRECT`);
+	assert.equal(await page.locator('[data-rule-count]').textContent(), '1');
+
+	// Strict mode drops the regex youtube contributes; the fetched rule set must agree with the metadata.
+	await page.locator('[data-tag-link=""]').click();
+	const strict = await page.locator('[data-mode-link="strict"] small').textContent();
+	assert.equal(strict, '245');
+	await page.waitForFunction((count) => document.querySelector('[data-preview-total]').textContent === `共 ${count} 条`, strict);
+	assert.equal(await page.locator('[data-rule-count]').textContent(), strict);
+	assert.equal(await page.locator('[data-more] a').textContent(), `查看全部 ${strict} 条`);
+
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: stack.url.origin });
+	await page.getByRole('button', { name: '复制' }).click();
+	await page.getByRole('button', { name: '已复制' }).waitFor();
+	assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `RULE-SET,${ORIGIN}/geosite/strict/google,PROXY`);
+});
+
+test('phone layouts do not scroll sideways', async (t) => {
+	for (const pathname of ['/', '/google']) {
+		const page = await open(t, pathname, { width: 390, height: 844 });
+		assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390, pathname);
+		await screenshot(page, `${pathname === '/' ? 'home' : 'list'}-phone`);
+	}
+});

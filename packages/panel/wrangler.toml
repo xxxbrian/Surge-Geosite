@@ -2,9 +2,8 @@
 
 name = "surge-geosite-panel"
 main = ".svelte-kit/cloudflare/_worker.js"
-compatibility_date = "2026-03-02"
-workers_dev = true
-compatibility_flags = ["nodejs_compat"]
+compatibility_date = "2026-11-05"
+workers_dev = false
 routes = [
   { pattern = "surge.bojin.co/*", zone_name = "bojin.co" }
 ]
@@ -13,6 +12,29 @@ routes = [
 directory = ".svelte-kit/cloudflare"
 binding = "ASSETS"
 
+[cache]
+enabled = true
+
+[observability]
+enabled = true
+
+[vars]
+SITE_ORIGIN = "https://surge.bojin.co"
+NOINDEX = ""
+
 [[services]]
 binding = "GEOSITE_API"
 service = "surge-geosite"
+
+[env.staging]
+routes = [
+  { pattern = "v3.surge.bojin.co", custom_domain = true }
+]
+
+[env.staging.vars]
+SITE_ORIGIN = "https://v3.surge.bojin.co"
+NOINDEX = "1"
+
+[[env.staging.services]]
+binding = "GEOSITE_API"
+service = "surge-geosite-staging"

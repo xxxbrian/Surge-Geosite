@@ -1,16 +1,43 @@
 <script lang="ts">
-	import './layout.css';
+	import '#lib/app.css';
+	import { page } from '$app/state';
+	import { t } from '#lib/i18n.ts';
 
-	let { children } = $props();
+	let { data, children } = $props();
+	const lang = $derived(data.lang);
+	const back = $derived(`${page.url.pathname}${page.url.search}`);
+	const query = $derived(page.url.pathname === '/' ? (page.url.searchParams.get('q') ?? '') : '');
 </script>
 
-<svelte:head>
-	<link rel="icon" href="/favicon.ico" sizes="any" />
-	<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-	<link rel="icon" href="/favicon-96x96.png" sizes="96x96" type="image/png" />
-	<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-	<link rel="manifest" href="/site.webmanifest" />
-	<meta name="theme-color" content="#ffffff" />
-</svelte:head>
+<header class="top">
+	<a class="brand" href="/">Surge Geosite</a>
+	<form class="search" action="/" method="get" role="search">
+		<input
+			type="search"
+			name="q"
+			value={query}
+			placeholder={t(lang, 'search')}
+			aria-label={t(lang, 'searchLabel')}
+			autocomplete="off"
+			spellcheck="false"
+			data-search
+		/>
+	</form>
+	<nav class="tools">
+		<a class="tool" href="https://ip.bojin.co/split-tunnel" rel="noopener" target="_blank">{t(lang, 'ipCheck')}</a>
+		<form class="seg" method="post" action="/settings/lang" aria-label={t(lang, 'language')}>
+			<input type="hidden" name="back" value={back} />
+			<button name="lang" value="zh" aria-pressed={lang === 'zh'}>中</button>
+			<button name="lang" value="en" aria-pressed={lang === 'en'}>EN</button>
+		</form>
+		<a class="tool" href="https://github.com/xxxbrian/Surge-Geosite" rel="noopener" target="_blank">GitHub</a>
+	</nav>
+</header>
 
 {@render children()}
+
+<footer class="foot">
+	<span>{t(lang, 'dataFrom')} <a href="https://github.com/v2fly/domain-list-community" rel="noopener" target="_blank">v2fly/domain-list-community</a></span>
+	<a href="/llms.txt">llms.txt</a>
+	<a href="/sitemap.xml">sitemap</a>
+</footer>
