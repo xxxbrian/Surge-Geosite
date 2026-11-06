@@ -79,6 +79,7 @@ test('dataset pages describe the list and default to balanced', async () => {
 	assert.match((await html('/category-ads-all')).body, new RegExp(`RULE-SET,${ORIGIN}/geosite/category-ads-all,REJECT`));
 	const missing = await html('/not-a-list');
 	assert.equal(missing.response.status, 404);
+	assert.equal(missing.response.headers.get('cache-control'), 'public, max-age=60');
 	assert.match(missing.body, /<meta name="robots" content="noindex"/);
 	assert.equal((await html('/Google')).response.status, 404);
 });

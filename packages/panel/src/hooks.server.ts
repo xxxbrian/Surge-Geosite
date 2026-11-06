@@ -9,5 +9,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 		transformPageChunk: ({ html }) => html.replace('%lang%', htmlLang(event.locals.lang))
 	});
 	if (site().noindex) response.headers.set('x-robots-tag', 'noindex');
+	// Errors must not linger at the edge: a 503 clears once data is ready, a 404 once a list appears.
+	if (response.status >= 400 && !response.headers.has('cache-control')) {
+		response.headers.set('cache-control', response.status >= 500 ? 'no-store' : 'public, max-age=60');
+	}
 	return response;
 };
