@@ -47,6 +47,8 @@ async function screenshot(page, name) {
 test('home lists every rule set as a crawlable link', async () => {
 	const { response, body } = await html('/');
 	assert.equal(response.status, 200);
+	assert.equal(response.headers.get('x-robots-tag'), null);
+	assert.doesNotMatch(body, /<meta name="(?:robots|googlebot)" content="[^"]*noindex/);
 	assert.equal(response.headers.get('vary'), 'cookie');
 	assert.match(response.headers.get('cache-control'), /s-maxage=300/);
 	assert.match(body, /<html lang="zh-CN">/);
@@ -69,6 +71,8 @@ test('home lists every rule set as a crawlable link', async () => {
 test('rule set pages describe the list and default to balanced', async () => {
 	const { response, body } = await html('/google');
 	assert.equal(response.status, 200);
+	assert.equal(response.headers.get('x-robots-tag'), null);
+	assert.doesNotMatch(body, /<meta name="(?:robots|googlebot)" content="[^"]*noindex/);
 	assert.match(body, /<title>google · Surge 规则集 \| Surge Geosite<\/title>/);
 	assert.match(body, new RegExp(`<link rel="canonical" href="${ORIGIN}/google"`));
 	assert.match(body, /List of all domains being operated by Google Inc\./);
@@ -159,13 +163,33 @@ test('the theme toggle switches the palette in place and persists the choice', a
 	await page.evaluate(() => {
 		window.__themeTest = true;
 	});
+	const requests = [];
+	page.on('request', (request) => requests.push(new URL(request.url()).pathname));
+	let release;
+	const saved = new Promise((resolve) => { release = resolve; });
+	await page.route((url) => url.pathname === '/settings', async (route) => {
+		await saved;
+		await route.continue();
+	});
 	await page.getByRole('button', { name: '切换到深色模式' }).click();
 	assert.equal(await page.evaluate(() => window.__themeTest), true);
 	await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
 	assert.equal(await background(), 'rgb(15, 15, 14)');
+	assert.equal(await page.locator('.theme button:enabled').count(), 0, 'the palette updates before the save finishes');
+	release();
+	await page.waitForFunction(() => document.querySelector('.theme button').disabled === false);
+	assert.deepEqual(requests, ['/settings'], 'saving a theme must not reload rule data');
+	await page.unroute((url) => url.pathname === '/settings');
 	const cookie = (await page.context().cookies()).find((cookie) => cookie.name === 'theme');
 	assert.equal(cookie.value, 'dark');
 	assert.equal(cookie.httpOnly, true);
+
+	await page.locator('[data-name="google"] a').click();
+	await page.waitForURL('**/google');
+	assert.equal(await html.getAttribute('data-theme'), 'dark');
+	await page.goBack();
+	await page.waitForFunction(() => document.querySelector('[data-directory]') !== null);
+	assert.equal(await html.getAttribute('data-theme'), 'dark');
 
 	await page.reload();
 	assert.equal(await html.getAttribute('data-theme'), 'dark');
@@ -173,15 +197,31 @@ test('the theme toggle switches the palette in place and persists the choice', a
 
 	await page.getByRole('button', { name: '切换到浅色模式' }).click();
 	await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+	await page.waitForFunction(() => document.querySelector('.theme button').disabled === false);
 	assert.equal(await background(), 'rgb(255, 255, 255)');
 
 	await page.reload();
 	assert.equal(await html.getAttribute('data-theme'), 'light');
 });
 
+test('a failed theme save restores the previous palette', async (t) => {
+	const page = await open(t, '/', undefined, { colorScheme: 'light' });
+	await page.route((url) => url.pathname === '/settings', (route) => route.fulfill({
+		status: 200,
+		contentType: 'application/json',
+		body: JSON.stringify({ type: 'failure', status: 400, data: null })
+	}));
+	await page.getByRole('button', { name: '切换到深色模式' }).click();
+	await page.waitForFunction(() => !document.querySelector('.theme button').disabled);
+	assert.equal(await page.locator('html').getAttribute('data-theme'), null);
+	assert.equal((await page.context().cookies()).some((cookie) => cookie.name === 'theme'), false);
+});
+
 test('the guide teaches every client and the update model', async () => {
 	const { response, body } = await html('/about');
 	assert.equal(response.status, 200);
+	assert.equal(response.headers.get('x-robots-tag'), null);
+	assert.doesNotMatch(body, /<meta name="(?:robots|googlebot)" content="[^"]*noindex/);
 	assert.equal(response.headers.get('vary'), 'cookie');
 	assert.match(body, /<title>Surge Geosite 使用教程：规则集、模式与标签<\/title>/);
 	assert.match(body, new RegExp(`<link rel="canonical" href="${ORIGIN}/about"`));
@@ -296,6 +336,7 @@ test('client navigation and browser history keep rule selections and preferences
 	await page.getByRole('button', { name: '切换到深色模式' }).click();
 	await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
 	assert.equal(await page.evaluate(() => scrollY), 650);
+	await page.waitForFunction(() => !document.querySelector('.theme button').disabled);
 	await page.getByRole('button', { name: 'EN', exact: true }).click();
 	await page.waitForFunction(() => document.documentElement.lang === 'en');
 	assert.match(await page.title(), /Surge Geosite guide/);
@@ -316,6 +357,7 @@ test('a filtered URL survives enhanced language and theme forms', async (t) => {
 	await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
 	assert.equal(new URL(page.url()).search, '?q=net');
 	assert.equal(await page.getByRole('searchbox').inputValue(), 'net');
+	await page.waitForFunction(() => !document.querySelector('.theme button').disabled);
 	await page.reload();
 	assert.equal(await page.locator('[data-name]:visible').count(), 1);
 });
@@ -350,6 +392,19 @@ test('short list pages keep the column divider to the bottom', async (t) => {
 	assert.ok(heights.main > 300);
 	assert.ok(Math.abs(heights.doc - heights.main) < 0.5, JSON.stringify(heights));
 	assert.ok(Math.abs(heights.side - heights.main) < 0.5, JSON.stringify(heights));
+});
+
+test('directory anchors and browser find reveal offscreen groups', async (t) => {
+	const page = await open(t, '/', { width: 390, height: 400 });
+	for (const key of ['y', 'g', 'n']) {
+		await page.locator(`[data-group-link="${key}"]`).click();
+		await page.waitForFunction((key) => location.hash === `#g-${key}`, key);
+		const top = await page.locator(`#g-${key}`).evaluate((element) => element.getBoundingClientRect().top);
+		const bottom = await page.locator('.jump').evaluate((element) => element.getBoundingClientRect().bottom);
+		assert.ok(top >= bottom - 1, `group ${key} is obscured: ${top} < ${bottom}`);
+	}
+	assert.equal(await page.evaluate(() => { scrollTo(0, 0); return window.find('youtube'); }), true);
+	assert.equal(await page.locator('[data-name="youtube"]').isVisible(), true);
 });
 
 test('phone layouts do not scroll sideways', async (t) => {

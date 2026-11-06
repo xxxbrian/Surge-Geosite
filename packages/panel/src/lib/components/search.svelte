@@ -19,10 +19,13 @@
 	function submit(event: SubmitEvent) {
 		if (page.url.pathname !== '/') return;
 		const value = query.trim().toLowerCase();
-		const first = page.data.groups?.flatMap((group) => group.items).find((list) => list.name.includes(value));
-		if (value && first) {
+		if (!value) return;
+		for (const group of page.data.groups ?? []) {
+			const first = group.items.find((list) => list.name.includes(value));
+			if (!first) continue;
 			event.preventDefault();
 			void goto(`/${first.name}`);
+			return;
 		}
 	}
 </script>

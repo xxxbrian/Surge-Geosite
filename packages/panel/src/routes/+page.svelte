@@ -9,12 +9,21 @@
 	let { data }: PageProps = $props();
 	const lang = $derived(data.lang);
 	const query = $derived(((page.shallow?.url ?? page.url).searchParams.get('q') ?? '').trim().toLowerCase());
-	const groups = $derived(data.groups.map((group) => ({
-		...group,
-		items: group.items.map((list) => ({ ...list, match: list.name.includes(query) })),
-		match: group.items.some((list) => list.name.includes(query))
-	})));
-	const matches = $derived(groups.reduce((total, group) => total + group.items.filter((list) => list.match).length, 0));
+	const directory = $derived.by(() => {
+		let matches = 0;
+		const groups = data.groups.map((group) => {
+			let count = 0;
+			const items = group.items.map((list) => {
+				const match = list.name.includes(query);
+				if (match) count++;
+				return { ...list, match };
+			});
+			matches += count;
+			return { ...group, items, match: count > 0 };
+		});
+		return { groups, matches };
+	});
+	const groups = $derived(directory.groups);
 </script>
 
 <Head meta={data.meta} />
@@ -43,13 +52,13 @@
 		{/each}
 	</nav>
 
-	<p class="empty" data-empty hidden={matches > 0}>
+	<p class="empty" data-empty hidden={directory.matches > 0}>
 		{t(lang, 'noMatch', { q: query })}
 		<a href="/">{t(lang, 'showAll')}</a>
 	</p>
 
 	{#each groups as group (group.key)}
-		<section class="group" id="g-{group.key}" data-group={group.key} hidden={!group.match}>
+		<section class="group" id="g-{group.key}" data-group={group.key} hidden={!group.match} style:--items={group.items.length}>
 			<h2>{group.label}</h2>
 			<ul class="cols">
 				{#each group.items as list (list.name)}

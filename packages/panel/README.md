@@ -22,14 +22,19 @@ work without JavaScript.
 The interface language comes from the `lang` cookie (`zh` by default, `en`); the theme comes from
 the `theme` cookie (`light` or `dark`; the system preference otherwise). The header submits to the
 named `lang` and `theme` form actions at `/settings`, enhanced with `$app/forms`. The actions write
-HttpOnly cookies and redirect to the current page. URLs carry neither preference.
+HttpOnly cookies and redirect to the current page. The enhanced theme form updates the palette
+immediately, saves without reloading page data, and restores the previous palette on failure.
+URLs carry neither preference. Links preload route code on hover; mode and tag controls preload
+data on tap.
 
 ## Data
 
 Pages read the API worker through the `GEOSITE_API` service binding: `/geosite-meta` for the
-manifest (revalidated with its ETag), `/geosite-meta/<list>` for details and `/geosite/<mode>/<list>`
-for previews. In production the API worker's route owns `/geosite*`; during development the panel
-forwards those paths to the binding.
+manifest (revalidated with its ETag), and `/geosite-meta/page/<mode>/<list[@tag]>` for a list page.
+The page response contains only the displayed metadata, the first 12 sources, related lists and
+a preview read from the first 200 rules' byte range. All of it belongs to one published version.
+In production the API worker's route owns `/geosite*`; during development the panel forwards those
+paths to the binding.
 
 Responses carry `Cache-Control: public, max-age=60, s-maxage=300` and `Vary: Cookie`, and Workers
 Caching keeps them at the edge.

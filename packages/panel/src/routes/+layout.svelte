@@ -13,13 +13,14 @@
 
 	let { data, children }: LayoutProps = $props();
 	const lang = $derived(data.lang);
+	let theme = $derived(data.theme);
 	const url = $derived(page.shallow?.url ?? page.url);
 	const back = $derived(`${url.pathname}${url.search}${url.hash}`);
 
 	// The server supplies these on first render; keep the document root in sync after navigation.
 	$effect(() => {
 		document.documentElement.lang = htmlLang(data.lang);
-		if (data.theme) document.documentElement.dataset.theme = data.theme;
+		if (theme) document.documentElement.dataset.theme = theme;
 		else delete document.documentElement.dataset.theme;
 	});
 </script>
@@ -34,7 +35,7 @@
 			<button name="lang" value="zh" aria-pressed={lang === 'zh'}>中</button>
 			<button name="lang" value="en" aria-pressed={lang === 'en'}>EN</button>
 		</form>
-		<ThemeToggle {lang} {back} />
+		<ThemeToggle {lang} {back} bind:theme />
 		<a class="tool square" href="https://github.com/xxxbrian/Surge-Geosite" rel="noopener" target="_blank" aria-label="GitHub">
 			<GitHubIcon />
 		</a>
