@@ -2,7 +2,7 @@ import { buildSnapshot, SNAPSHOT_MODES, type SnapshotArtifact } from "@surge-geo
 
 import type { Codecs } from "./compression.js";
 import { artifactKey, contentTypeOf, indexFile, isValidTag, MANIFEST_FILE, packFile, SOURCE_FILE } from "./layout.js";
-import type { ArtifactFormat, ListDetail, Manifest, ManifestList, ModeCounts, PackName } from "./model.js";
+import { MANIFEST_SCHEMA, type ArtifactFormat, type ListDetail, type Manifest, type ManifestList, type ModeCounts, type PackName } from "./model.js";
 import { PackWriter } from "./pack.js";
 import { readSourceArchive } from "./source.js";
 
@@ -48,7 +48,7 @@ export async function buildVersion(input: BuildVersionInput): Promise<BuiltVersi
       pack = new PackWriter();
       packs.set(artifact.format, pack);
     }
-    await pack.add(keyOf(artifact), await encode(artifact, input.codecs));
+    await pack.add(keyOf(artifact), await encode(artifact, input.codecs), artifact.format === "surge" ? artifact.rules : undefined);
     artifacts += 1;
     record(artifact, rules, filters, formats);
   }
@@ -76,7 +76,7 @@ export async function buildVersion(input: BuildVersionInput): Promise<BuiltVersi
   }
 
   const manifest: Manifest = {
-    schema: 1,
+    schema: MANIFEST_SCHEMA,
     tag: input.tag,
     builtAt,
     stats: {

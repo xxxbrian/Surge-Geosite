@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { buildVersion } from "../src/build.js";
 import { MANIFEST_FILE, SOURCE_FILE, versionKey } from "../src/layout.js";
 import { MemoryObjectStore } from "../src/memory.js";
+import { PREVIEW_LINES } from "../src/model.js";
 import { contentHash, PackWriter } from "../src/pack.js";
 import { hasVersion, writeVersion } from "../src/publish.js";
 import { VersionMissingError, VersionReader } from "../src/reader.js";
@@ -35,6 +36,32 @@ describe("PackWriter", () => {
     await expect(pack.add("a", new Uint8Array())).rejects.toThrow(/duplicate/);
   });
 
+  test("records a byte-bounded preview without changing the full artifact", async () => {
+    const encoder = new TextEncoder();
+    const lines = Array.from({ length: 250 }, (_, index) => `DOMAIN-KEYWORD,例${index}\n`);
+    const data = encoder.encode(lines.join(""));
+    const prefix = encoder.encode(lines.slice(0, PREVIEW_LINES).join(""));
+    const pack = new PackWriter();
+    await pack.add("before", encoder.encode("offset"));
+    const location = await pack.add("rules", data, lines.length);
+    expect(location).toEqual({
+      offset: 6, length: data.length, hash: await contentHash(data),
+      preview: [prefix.length, await contentHash(prefix), 250]
+    });
+    expect(pack.parts[1]).toBe(data);
+    expect(pack.index().entries.rules?.[3]).toEqual(location.preview);
+    expect(decoder.decode(data.subarray(0, location.preview![0]))).toBe(lines.slice(0, 200).join(""));
+  });
+
+  test("reuses the full hash for short and empty previews", async () => {
+    const pack = new PackWriter();
+    for (const [key, text, rules] of [["empty", "", 0], ["short", "DOMAIN-SUFFIX,example.com\n", 1]] as const) {
+      const data = new TextEncoder().encode(text);
+      const location = await pack.add(key, data, rules);
+      expect(location.preview).toEqual([data.length, location.hash, rules]);
+    }
+  });
+
   test("hashes are 128-bit hex", async () => {
     expect(await contentHash(new TextEncoder().encode("abc"))).toBe("ba7816bf8f01cfea414140de5dae2223");
   });
@@ -44,7 +71,7 @@ describe("buildVersion", () => {
   test("summarizes every list in the manifest", async () => {
     const { manifest } = await build();
     expect(manifest).toMatchObject({
-      schema: 1,
+      schema: 2,
       tag: TAG,
       builtAt: "2026-01-02T03:04:05.000Z",
       stats: { lists: 3, entries: 6 }
@@ -76,6 +103,16 @@ describe("buildVersion", () => {
       "lists.idx.json",
       MANIFEST_FILE
     ]);
+  });
+
+  test("requires a manifest with the current artifact schema before reusing a build", async () => {
+    const store = new MemoryObjectStore();
+    const version = await build();
+    await writeVersion(store, TAG, version);
+    await store.put(versionKey(TAG, MANIFEST_FILE), JSON.stringify({ ...version.manifest, schema: 1 }));
+    expect(await hasVersion(store, TAG)).toBe(false);
+    await writeVersion(store, TAG, version);
+    expect(await hasVersion(store, TAG)).toBe(true);
   });
 
   test("rejects invalid tags", async () => {

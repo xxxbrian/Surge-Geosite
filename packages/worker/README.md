@@ -14,9 +14,10 @@ rule sets. Storage goes through `@surge-geosite/store`.
 | `GET /geosite-mrs/<name[@tag]>` | mihomo domain rule set (`.mrs`); keywords and regexes are left out |
 | `GET /geosite-meta` | Manifest of the current version: every list with its tags and rule counts |
 | `GET /geosite-meta/<name>` | List detail: description, inclusions, tags, entry origins, per-format counts |
+| `GET /geosite-meta/page/<mode>/<name[@tag]>` | List page: selected metadata, first 12 sources, related lists and first 200 rules |
 
 Every response carries `x-robots-tag: noindex` and `x-geosite-version` (the upstream release tag).
-Artifacts and list details use their content hash as `ETag`, so an unchanged list keeps its ETag
+Responses use their content hash as `ETag`, so an unchanged list keeps its ETag
 across releases and conditional requests get `304`. A known list with a tag it does not carry
 yields an empty Surge rule set; binary formats answer `404` for it.
 

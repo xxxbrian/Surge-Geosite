@@ -18,9 +18,15 @@ Packs:
 - `srs`, `mrs`: sing-box and mihomo binary rule sets, keyed `<list>` and `<list>@<tag>`
 - `lists`: list details (description, inclusions, tags, entry origins, per-format counts), keyed `<list>`
 
-A version never changes after it is written. Readers load its manifest and indexes once and
-read payloads with ranged gets. Content hashes stay stable across versions while the bytes do
-not change, so they double as HTTP ETags.
+Surge index entries also carry `[preview length, preview hash, total rules]` after the full
+artifact's hash. The preview ends at the byte boundary after the first 200 newline-terminated
+rules. It shares the full artifact's pack bytes; serving a preview requires only that prefix.
+Manifest schema 2 identifies builds with this index data.
+
+Readers load a build's manifest and indexes once and read payloads with ranged gets. Content
+hashes stay stable across versions while the bytes do not change, so they double as HTTP ETags.
+A missing build or an older artifact schema is rebuilt by the scheduled refresh. The published
+reference carries `builtAt`, so readers discard cached indexes when the same tag is rebuilt.
 
 ## Lifecycle
 

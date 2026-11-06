@@ -1,4 +1,4 @@
-import { readLatest, VersionReader, type LatestState, type ObjectStore } from "@surge-geosite/store";
+import { readLatest, VersionReader, type LatestState, type ObjectStore, type VersionRef } from "@surge-geosite/store";
 
 export interface CurrentVersions {
   state: LatestState | null;
@@ -10,12 +10,12 @@ const STATE_TTL_MS = 30_000;
 
 /**
  * Remembers the published versions for a short while per isolate. Readers are kept
- * per tag, so a version's manifest and indexes load once per isolate.
+ * per tag and build timestamp, so a rebuild replaces cached manifests and indexes.
  */
 export class Versions {
   readonly #store: ObjectStore;
   readonly #now: () => number;
-  readonly #readers = new Map<string, VersionReader>();
+  readonly #readers = new Map<string, { builtAt: string; reader: VersionReader }>();
   #pending: Promise<CurrentVersions> | null = null;
   #expires = 0;
 
@@ -46,16 +46,16 @@ export class Versions {
     for (const tag of this.#readers.keys()) {
       if (!tags.has(tag)) this.#readers.delete(tag);
     }
-    return { state, current: this.#reader(state?.current?.tag), previous: this.#reader(state?.previous?.tag) };
+    return { state, current: this.#reader(state?.current), previous: this.#reader(state?.previous) };
   }
 
-  #reader(tag: string | undefined): VersionReader | null {
-    if (!tag) return null;
-    let reader = this.#readers.get(tag);
-    if (!reader) {
-      reader = new VersionReader(this.#store, tag);
-      this.#readers.set(tag, reader);
+  #reader(version: VersionRef | null | undefined): VersionReader | null {
+    if (!version) return null;
+    let cached = this.#readers.get(version.tag);
+    if (!cached || cached.builtAt !== version.builtAt) {
+      cached = { builtAt: version.builtAt, reader: new VersionReader(this.#store, version.tag) };
+      this.#readers.set(version.tag, cached);
     }
-    return reader;
+    return cached.reader;
   }
 }

@@ -9,6 +9,7 @@ export type Route =
   | { kind: "artifact"; format: ArtifactFormat; mode: RegexMode | undefined; name: string; filter: string | null }
   | { kind: "manifest" }
   | { kind: "detail"; name: string }
+  | { kind: "page"; mode: RegexMode; name: string; filter: string | null }
   | { kind: "error"; status: 400 | 404; message: string };
 
 /**
@@ -17,6 +18,7 @@ export type Route =
  * - `/geosite/<name[@tag]>`, `/geosite/<mode>/<name[@tag]>`: Surge rule sets
  * - `/geosite-srs/<name[@tag]>`, `/geosite-mrs/<name[@tag]>`: sing-box and mihomo rule sets
  * - `/geosite-meta`, `/geosite-meta/<name>`: version manifest and list details
+ * - `/geosite-meta/page/<mode>/<name[@tag]>`: bounded preview and data for one list page
  */
 export function parseRoute(pathname: string): Route {
   const [head, ...rest] = pathname.slice(1).split("/");
@@ -43,6 +45,12 @@ export function parseRoute(pathname: string): Route {
       if (segments.length === 1) return artifact(head === "geosite-srs" ? "srs" : "mrs", undefined, segments[0] ?? "");
       break;
     case "geosite-meta": {
+      if (segments.length === 3 && segments[0] === "page" && MODES.includes(segments[1] ?? "")) {
+        const selected = artifact("surge", segments[1] as RegexMode, segments[2] ?? "");
+        return selected.kind === "artifact"
+          ? { kind: "page", mode: segments[1] as RegexMode, name: selected.name, filter: selected.filter }
+          : selected;
+      }
       if (segments.length === 0) return { kind: "manifest" };
       const name = (segments[0] ?? "").trim().toLowerCase();
       if (segments.length === 1) {

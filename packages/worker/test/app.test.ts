@@ -1,4 +1,4 @@
-import { LATEST_KEY, MemoryObjectStore, versionKey } from "@surge-geosite/store";
+import { LATEST_KEY, MemoryObjectStore, PREVIEW_LINES, versionKey, type ListPageData } from "@surge-geosite/store";
 import { makeArchive, testCodecs } from "@surge-geosite/store/testing";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -129,6 +129,31 @@ describe("refresh", () => {
     expect((await get(makeApp(), "/geosite/github")).status).toBe(200);
   });
 
+  test("rebuilds old artifact schemas and expires readers of the same upstream tag", async () => {
+    const app = makeApp();
+    await scheduled(app);
+    const manifestKey = versionKey(latestTag, "manifest.json");
+    const manifest = JSON.parse(new TextDecoder().decode((await store.get(manifestKey))!.body));
+    await store.put(manifestKey, JSON.stringify({ ...manifest, schema: 1 }));
+    const indexKey = versionKey(latestTag, "surge.idx.json");
+    const index = JSON.parse(new TextDecoder().decode((await store.get(indexKey))!.body));
+    for (const entry of Object.values(index.entries) as unknown[][]) entry.length = 3;
+    await store.put(indexKey, JSON.stringify(index));
+
+    // Simulate a second isolate that has already cached the old manifest and indexes.
+    const other = makeApp();
+    const oldManifest = await get(other, "/geosite-meta");
+    expect((await get(other, "/geosite-meta/page/balanced/google")).status).toBe(503);
+    upstreamCalls = [];
+    now = new Date("2026-01-01T00:01:00Z");
+    await scheduled(app);
+    expect(upstreamCalls).toContain("GET https://upstream.test/archive/20260101000000.tar.gz");
+    const nextManifest = await get(other, "/geosite-meta", { headers: { "if-none-match": oldManifest.headers.get("etag")! } });
+    expect(nextManifest.status).toBe(200);
+    expect(await nextManifest.json()).toMatchObject({ schema: 2 });
+    expect((await get(other, "/geosite-meta/page/balanced/google")).status).toBe(200);
+  });
+
   test("fails without touching the published state when upstream is down", async () => {
     const app = makeApp();
     await scheduled(app);
@@ -200,6 +225,81 @@ describe("serving", () => {
       name: "google",
       description: "List of all domains being operated by Google Inc.",
       formats: { srs: { rules: 3, dropped: 0 }, mrs: { rules: 2, dropped: 1 } }
+    });
+  });
+
+  test("serves a slim page response using only the first 200 rule bytes", async () => {
+    latestTag = "20260104000000";
+    releases[latestTag] = {
+      ...Object.fromEntries(Array.from({ length: 14 }, (_, index) => [`source${index}`, `source${index}.example\n`])),
+      large: [
+        ...Array.from({ length: 14 }, (_, index) => `include:source${index}`),
+        ...Array.from({ length: 250 }, (_, index) => `entry${index}.example @cn`),
+        "regexp:^large[0-9]+\\.example$"
+      ].join("\n"),
+      empty: "# reserved\n"
+    };
+    const app = await published();
+    const reads = vi.spyOn(store, "get");
+    for (const mode of ["strict", "balanced", "full"]) {
+      const full = await (await get(app, `/geosite/${mode}/large`)).text();
+      const lines = full.trimEnd().split("\n");
+      const prefix = `${lines.slice(0, PREVIEW_LINES).join("\n")}\n`;
+      reads.mockClear();
+      const response = await get(app, `/geosite-meta/page/${mode}/large`);
+      expect(response.status).toBe(200);
+      const page = await response.json() as ListPageData;
+      expect(page.preview).toEqual({ lines: lines.slice(0, PREVIEW_LINES), total: lines.length });
+      expect(page.mode).toBe(mode);
+      expect(page.detail.sources).toHaveLength(12);
+      expect(Object.keys(page.detail).sort()).toEqual(["description", "filters", "mrsDropped", "name", "rules", "sources", "tag", "tags"]);
+      expect(page.includes).toHaveLength(14);
+      expect(page.includes).toContainEqual({ name: "source0", rules: 1 });
+      const ranges = reads.mock.calls.filter(([key]) => key.endsWith("/surge.pack"));
+      expect(ranges).toHaveLength(1);
+      expect(ranges[0]![1]?.length).toBe(new TextEncoder().encode(prefix).length);
+      expect(ranges[0]![1]!.length).toBeLessThan(new TextEncoder().encode(full).length);
+    }
+    const filtered = await (await get(app, "/geosite-meta/page/strict/large@cn")).json() as ListPageData;
+    expect(filtered.filter).toBe("cn");
+    expect(filtered.preview.total).toBe(250);
+    expect(filtered.preview.lines).toHaveLength(200);
+    reads.mockClear();
+    expect((await (await get(app, "/geosite-meta/page/balanced/empty")).json() as ListPageData).preview).toEqual({ lines: [], total: 0 });
+    expect(reads.mock.calls.filter(([key]) => key.endsWith("/surge.pack"))).toEqual([]);
+  });
+
+  test("normalizes page tags and supports HEAD and conditional responses", async () => {
+    const app = await published();
+    const response = await get(app, "/geosite-meta/page/balanced/google");
+    const page = await response.json() as ListPageData;
+    expect(page.detail.mrsDropped).toBe(1);
+    expect(page.preview).toEqual({ lines: ["DOMAIN-SUFFIX,google.cn", "DOMAIN-SUFFIX,google.com"], total: 2 });
+    expect(response.headers.get("x-geosite-version")).toBe(page.detail.tag);
+    expect(response.headers.get("x-robots-tag")).toBe("noindex");
+    const etag = response.headers.get("etag")!;
+    expect((await get(app, "/geosite-meta/page/balanced/google", { headers: { "if-none-match": etag } })).status).toBe(304);
+    const head = await get(app, "/geosite-meta/page/balanced/google", { method: "HEAD" });
+    expect(head.headers.get("etag")).toBe(etag);
+    expect(await head.text()).toBe("");
+    const filtered = await (await get(app, "/geosite-meta/page/strict/google@cn")).json() as ListPageData;
+    expect(filtered).toMatchObject({ mode: "strict", filter: "cn", preview: { lines: ["DOMAIN-SUFFIX,google.cn"], total: 1 } });
+    expect(await (await get(app, "/geosite-meta/page/balanced/google@unknown")).json()).toEqual(page);
+    expect((await get(app, "/geosite-meta/page/balanced/missing")).status).toBe(404);
+  });
+
+  test.each(["surge.pack", "lists.pack", "surge.idx.json"])("keeps the fallback page on one version when %s is missing", async (file) => {
+    const app = makeApp();
+    await scheduled(app);
+    latestTag = "20260102000000";
+    await scheduled(app);
+    await store.delete([versionKey(latestTag, file)]);
+    const response = await get(makeApp(), "/geosite-meta/page/balanced/github");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-geosite-version")).toBe("20260101000000");
+    expect(await response.json()).toMatchObject({
+      detail: { tag: "20260101000000", rules: { balanced: 1 } },
+      preview: { lines: ["DOMAIN-SUFFIX,github.com"], total: 1 }
     });
   });
 

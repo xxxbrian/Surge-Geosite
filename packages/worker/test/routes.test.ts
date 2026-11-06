@@ -13,7 +13,10 @@ describe("parseRoute", () => {
     ["/geosite-srs/google@cn", { kind: "artifact", format: "srs", mode: undefined, name: "google", filter: "cn" }],
     ["/geosite-mrs/github", { kind: "artifact", format: "mrs", mode: undefined, name: "github", filter: null }],
     ["/geosite-meta", { kind: "manifest" }],
-    ["/geosite-meta/google", { kind: "detail", name: "google" }]
+    ["/geosite-meta/google", { kind: "detail", name: "google" }],
+    ["/geosite-meta/page/balanced/google", { kind: "page", mode: "balanced", name: "google", filter: null }],
+    ["/geosite-meta/page/strict/GOOGLE%40cn", { kind: "page", mode: "strict", name: "google", filter: "cn" }],
+    ["/geosite-meta/page/full/category-ads-all@!cn", { kind: "page", mode: "full", name: "category-ads-all", filter: "!cn" }]
   ])("%s", (path, route) => {
     expect(parseRoute(path)).toEqual(route);
   });
@@ -24,6 +27,9 @@ describe("parseRoute", () => {
     ["/geosite/google@c_n", 400],
     ["/geosite-meta/a.b", 400],
     ["/geosite-meta/a/b", 404],
+    ["/geosite-meta/page/unknown/google", 404],
+    ["/geosite-meta/page/balanced/google@c_n", 400],
+    ["/geosite-meta/page/balanced/goo%2Fgle", 400],
     ["/geosite/unknown-mode/google", 404],
     ["/geosite-srs", 404],
     ["/geosite-srs/a/b", 404],

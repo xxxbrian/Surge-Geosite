@@ -1,6 +1,6 @@
 import type { BuiltVersion } from "./build.js";
 import { LATEST_KEY, MANIFEST_FILE, tagOfKey, VERSIONS_PREFIX, versionKey } from "./layout.js";
-import type { LatestState, VersionRef } from "./model.js";
+import { MANIFEST_SCHEMA, type LatestState, type Manifest, type VersionRef } from "./model.js";
 import { getJson, jsonBody, type ObjectStore } from "./object-store.js";
 
 export interface LatestRead {
@@ -14,9 +14,10 @@ export async function readLatest(store: ObjectStore): Promise<LatestRead> {
   return object ? { state: object.value, etag: object.etag } : { state: null, etag: null };
 }
 
-/** A version counts as published once its manifest, written last, exists. */
+/** A version is ready when its final manifest uses the current artifact schema. */
 export async function hasVersion(store: ObjectStore, tag: string): Promise<boolean> {
-  return (await store.head(versionKey(tag, MANIFEST_FILE))) !== null;
+  const manifest = await getJson<Manifest>(store, versionKey(tag, MANIFEST_FILE));
+  return manifest?.value.schema === MANIFEST_SCHEMA;
 }
 
 /** Writes every file of a version. The manifest goes last, so a partial write never looks complete. */

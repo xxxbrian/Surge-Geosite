@@ -1,4 +1,4 @@
-import type { ArtifactLocation, PackIndex } from "./model.js";
+import { PREVIEW_LINES, type ArtifactLocation, type PackIndex } from "./model.js";
 
 /** Hex of the first 16 bytes of SHA-256. */
 export async function contentHash(data: Uint8Array): Promise<string> {
@@ -18,10 +18,16 @@ export class PackWriter {
     return this.#size;
   }
 
-  async add(key: string, data: Uint8Array): Promise<ArtifactLocation> {
+  async add(key: string, data: Uint8Array, rules?: number): Promise<ArtifactLocation> {
     if (Object.hasOwn(this.#entries, key)) throw new Error(`duplicate pack key: ${key}`);
-    const location = { offset: this.#size, length: data.length, hash: await contentHash(data) };
-    this.#entries[key] = [location.offset, location.length, location.hash];
+    const location: ArtifactLocation = { offset: this.#size, length: data.length, hash: await contentHash(data) };
+    const entry: PackIndex["entries"][string] = [location.offset, location.length, location.hash];
+    if (rules !== undefined) {
+      const length = prefixLength(data, PREVIEW_LINES);
+      location.preview = [length, length === data.length ? location.hash : await contentHash(data.subarray(0, length)), rules];
+      entry.push(location.preview);
+    }
+    this.#entries[key] = entry;
     if (data.length > 0) this.parts.push(data);
     this.#size += data.length;
     return location;
@@ -35,5 +41,14 @@ export class PackWriter {
 export function locate(index: PackIndex, key: string): ArtifactLocation | null {
   if (!Object.hasOwn(index.entries, key)) return null;
   const entry = index.entries[key];
-  return entry ? { offset: entry[0], length: entry[1], hash: entry[2] } : null;
+  return entry ? { offset: entry[0], length: entry[1], hash: entry[2], ...(entry[3] ? { preview: entry[3] } : {}) } : null;
+}
+
+/** Byte boundary after the first `limit` newline-terminated rules. */
+function prefixLength(data: Uint8Array, limit: number): number {
+  let lines = 0;
+  for (let i = 0; i < data.length; i++) {
+    if (data[i] === 10 && ++lines === limit) return i + 1;
+  }
+  return data.length;
 }
