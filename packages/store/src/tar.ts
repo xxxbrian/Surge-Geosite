@@ -3,8 +3,18 @@ export interface TarEntry {
   data: Uint8Array;
 }
 
+export interface TarWriteEntry {
+  path: string;
+  data?: Uint8Array;
+  /** Tar type flag; defaults to a regular file (`0`). */
+  type?: string;
+  /** Write the path through a pax extended header; implied for paths over 100 bytes. */
+  pax?: boolean;
+}
+
 const BLOCK = 512;
 const decoder = new TextDecoder();
+const encoder = new TextEncoder();
 
 /**
  * Reads regular files from an uncompressed tar archive (ustar, with pax and GNU long
@@ -94,4 +104,62 @@ function checksumMatches(header: Uint8Array): boolean {
     sum += index >= 148 && index < 156 ? 0x20 : (header[index] ?? 0);
   }
   return sum === readOctal(header, 148, 8);
+}
+
+/** Writes a ustar archive in memory. */
+export function writeTar(entries: readonly TarWriteEntry[]): Uint8Array {
+  const blocks: Uint8Array[] = [];
+  for (const entry of entries) {
+    const data = entry.data ?? new Uint8Array();
+    if (entry.pax || encoder.encode(entry.path).length > 100) {
+      const record = paxRecord("path", entry.path);
+      blocks.push(header("PaxHeader", record.length, "x"), pad(record));
+      blocks.push(header("pax-path", data.length, entry.type ?? "0"), pad(data));
+    } else {
+      blocks.push(header(entry.path, data.length, entry.type ?? "0"), pad(data));
+    }
+  }
+  blocks.push(new Uint8Array(BLOCK * 2));
+  const output = new Uint8Array(blocks.reduce((total, block) => total + block.length, 0));
+  let offset = 0;
+  for (const block of blocks) {
+    output.set(block, offset);
+    offset += block.length;
+  }
+  return output;
+}
+
+function header(name: string, size: number, type: string): Uint8Array {
+  const block = new Uint8Array(BLOCK);
+  write(block, 0, name.slice(0, 100));
+  write(block, 100, "0000644\0");
+  write(block, 108, "0000000\0");
+  write(block, 116, "0000000\0");
+  write(block, 124, `${size.toString(8).padStart(11, "0")}\0`);
+  write(block, 136, "00000000000\0");
+  write(block, 148, "        ");
+  write(block, 156, type);
+  write(block, 257, "ustar\0");
+  write(block, 263, "00");
+  let sum = 0;
+  for (const byte of block) sum += byte;
+  write(block, 148, `${sum.toString(8).padStart(6, "0")}\0 `);
+  return block;
+}
+
+function paxRecord(key: string, value: string): Uint8Array {
+  const body = ` ${key}=${value}\n`;
+  let length = body.length + 1;
+  while (`${length}${body}`.length !== length) length = `${length}${body}`.length;
+  return encoder.encode(`${length}${body}`);
+}
+
+function pad(data: Uint8Array): Uint8Array {
+  const padded = new Uint8Array(Math.ceil(data.length / BLOCK) * BLOCK);
+  padded.set(data);
+  return padded;
+}
+
+function write(block: Uint8Array, offset: number, text: string): void {
+  block.set(encoder.encode(text), offset);
 }

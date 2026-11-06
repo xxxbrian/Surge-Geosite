@@ -8,7 +8,8 @@ export interface Codecs {
 }
 
 /** gzip and deflate through the Compression Streams API, available in Workers and Node. */
-export const webCodecs: Pick<Codecs, "gunzip" | "deflate"> = {
+export const webCodecs: Pick<Codecs, "gunzip" | "deflate"> & { gzip(data: Uint8Array): Promise<Uint8Array> } = {
+  gzip: (data) => transform(data, new CompressionStream("gzip")),
   gunzip: (data) => transform(data, new DecompressionStream("gzip")),
   deflate: (data) => transform(data, new CompressionStream("deflate"))
 };

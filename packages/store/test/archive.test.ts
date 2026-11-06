@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { webCodecs } from "../src/compression.js";
 import { readSourceArchive } from "../src/source.js";
-import { readTar } from "../src/tar.js";
+import { readTar, writeTar } from "../src/tar.js";
 import { makeArchive, makeTar } from "../src/testing.js";
 
 const decoder = new TextDecoder();
@@ -37,6 +37,21 @@ describe("readTar", () => {
     corrupt[0] = 0x41;
     expect(() => [...readTar(corrupt)]).toThrow(/corrupt tar header/);
     expect(() => [...readTar(tar.slice(0, 514))]).toThrow(/truncated tar entry/);
+  });
+});
+
+describe("writeTar", () => {
+  test("round-trips short and long paths through readTar", () => {
+    const long = `root/${"a".repeat(120)}/file`;
+    const tar = writeTar([
+      { path: "root/", type: "5" },
+      { path: "root/short", data: new TextEncoder().encode("short") },
+      { path: long, data: new TextEncoder().encode("long") }
+    ]);
+    expect([...readTar(tar)].map((entry) => [entry.path, decoder.decode(entry.data)])).toEqual([
+      ["root/short", "short"],
+      [long, "long"]
+    ]);
   });
 });
 
