@@ -39,8 +39,10 @@ The `.mrs` encoder compresses with a zstd WebAssembly module bundled from `@toot
 
 ## Configuration
 
-`wrangler.toml` defines production (`surge.bojin.co/geosite*`, bucket `surge-geosite-v3`) and the
-`staging` environment (`v3.surge.bojin.co/geosite*`, bucket `surge-geosite-v3-staging`).
+`wrangler.toml` defines production (`surge.bojin.co/geosite*`, bucket `surge-geosite-v3`) and an
+optional `staging` environment (`v3.surge.bojin.co/geosite*`, bucket `surge-geosite-v3-staging`).
+The staging Workers are not kept running; deploying the API and panel with `--env staging`
+recreates them. The staging bucket is retained independently of the Workers.
 
 ## Scripts
 

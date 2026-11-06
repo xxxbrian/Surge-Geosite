@@ -63,11 +63,14 @@ pnpm worker:dev
 pnpm panel:dev
 ```
 
-部署（先 staging，再 production）：
+部署正式环境（先 API，再网站）：
 
 ```bash
-pnpm worker:deploy:staging && pnpm panel:deploy:staging
 pnpm worker:deploy && pnpm panel:deploy
 ```
+
+可选的 `staging` 环境使用独立的 Worker 和存储，并禁止搜索引擎收录。
+其 Worker 不常驻运行；需要预览环境时，运行
+`pnpm worker:deploy:staging && pnpm panel:deploy:staging` 可重新创建。
 
 技术架构：[docs/architecture.md](./docs/architecture.md)

@@ -132,7 +132,11 @@ the upstream Go writers by `scripts/verify-formats`.
 
 ## Environments
 
-| | Production | Staging |
+Production serves `surge.bojin.co`. The optional staging configuration is retained for previews;
+its Workers are not kept running. Deploying both Workers with `--env staging` recreates the
+preview environment. Its R2 bucket remains available independently.
+
+| | Production | Optional staging |
 | --- | --- | --- |
 | Panel | `surge-geosite-panel`, route `surge.bojin.co/*` | `surge-geosite-panel-staging`, custom domain `v3.surge.bojin.co`, `noindex` |
 | API | `surge-geosite`, route `surge.bojin.co/geosite*` | `surge-geosite-staging`, route `v3.surge.bojin.co/geosite*` |

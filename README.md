@@ -67,11 +67,14 @@ pnpm worker:dev
 pnpm panel:dev
 ```
 
-Deploy (staging first, then production):
+Deploy production (API first, then panel):
 
 ```bash
-pnpm worker:deploy:staging && pnpm panel:deploy:staging
 pnpm worker:deploy && pnpm panel:deploy
 ```
+
+The optional `staging` environment uses separate Workers and storage with indexing disabled.
+Its Workers are not kept running; `pnpm worker:deploy:staging && pnpm panel:deploy:staging`
+recreates them when a preview environment is needed.
 
 Architecture: [docs/architecture.md](./docs/architecture.md)

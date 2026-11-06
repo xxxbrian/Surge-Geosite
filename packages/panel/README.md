@@ -46,9 +46,11 @@ Caching keeps them at the edge.
 
 ## Configuration
 
-`wrangler.toml` defines production (route `surge.bojin.co/*`) and `staging` (custom domain
-`v3.surge.bojin.co`, bound to `surge-geosite-staging`, with `NOINDEX=1` adding `x-robots-tag: noindex`
-and a disallowing `robots.txt`). `SITE_ORIGIN` sets canonical and rule URLs.
+`wrangler.toml` defines production (route `surge.bojin.co/*`) and an optional `staging`
+environment (custom domain `v3.surge.bojin.co`, bound to `surge-geosite-staging`, with `NOINDEX=1`
+adding `x-robots-tag: noindex` and a disallowing `robots.txt`). The staging Workers are not kept
+running; deploying the API and panel with `--env staging` recreates them.
+`SITE_ORIGIN` sets canonical and rule URLs.
 
 ## Scripts
 
