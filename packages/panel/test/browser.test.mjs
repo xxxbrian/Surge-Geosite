@@ -26,14 +26,15 @@ async function html(pathname, init) {
 	return { response, body: await response.text() };
 }
 
-async function open(t, pathname, viewport = { width: 1280, height: 900 }) {
-	const page = await browser.newPage({ viewport });
+async function open(t, pathname, viewport = { width: 1280, height: 900 }, options = {}) {
+	const page = await browser.newPage({ viewport, ...options });
 	t.after(() => page.close());
 	const errors = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 	page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
 	t.after(() => assert.deepEqual(errors, []));
 	await page.goto(new URL(pathname, stack.url).href);
+	await page.waitForLoadState('networkidle');
 	return page;
 }
 
@@ -55,9 +56,9 @@ test('home lists every rule set as a crawlable link', async () => {
 	for (const name of ['0x0', 'category-ads-all', 'google', 'netflix', 'youtube']) {
 		assert.match(body, new RegExp(`<a href="/${name}">`));
 	}
-	// Server-rendered only: the page script and structured data are the only scripts.
-	const scripts = [...body.matchAll(/<script[^>]*>/g)].map((match) => match[0]);
-	assert.deepEqual(scripts.sort(), ['<script src="/enhance.js" defer>', '<script type="application/ld+json">']);
+	// Full content is in the initial HTML; SvelteKit's generated client hydrates it.
+	assert.match(body, /_app\/immutable\/entry\/start\./);
+	assert.doesNotMatch(body, /enhance\.js|data-counts|data-template/);
 	// The footer credits Cloudflare and the project, not the upstream repository.
 	assert.match(body, /运行于 <span class="vendor">.*Cloudflare<\/span>/);
 	assert.match(body, /在 GitHub 上开源/);
@@ -71,9 +72,9 @@ test('rule set pages describe the list and default to balanced', async () => {
 	assert.match(body, /<title>google · Surge 规则集 \| Surge Geosite<\/title>/);
 	assert.match(body, new RegExp(`<link rel="canonical" href="${ORIGIN}/google"`));
 	assert.match(body, /List of all domains being operated by Google Inc\./);
-	assert.match(body, /<a class="url" href="https:\/\/surge\.test\/geosite\/google" data-url="surge" rel="nofollow">surge\.test\/geosite\/google<\/a>/);
-	assert.match(body, /data-url="srs" rel="nofollow">surge\.test\/geosite-srs\/google</);
-	assert.match(body, /data-url="mrs" rel="nofollow">surge\.test\/geosite-mrs\/google</);
+	assert.match(body, /href="https:\/\/surge\.test\/geosite\/google"[^>]*data-url="surge"[^>]*>surge\.test\/geosite\/google<\/a>/);
+	assert.match(body, /data-url="srs"[^>]*>surge\.test\/geosite-srs\/google</);
+	assert.match(body, /data-url="mrs"[^>]*>surge\.test\/geosite-mrs\/google</);
 	assert.doesNotMatch(body, /RULE-SET|PROXY/);
 	assert.match(body, /<a href="\/youtube">youtube/);
 	assert.match(body, /查看全部 246 条/);
@@ -102,10 +103,10 @@ test('a search query hides other lists without removing them', async () => {
 
 test('the language switch stores a cookie and keeps the URL', async () => {
 	const form = new URLSearchParams({ lang: 'en', back: '/google?tag=cn' });
-	const response = await stack.fetch('/settings/lang', {
+	const response = await stack.fetch('/settings?/lang', {
 		method: 'POST',
 		body: form,
-		headers: { 'content-type': 'application/x-www-form-urlencoded', origin: ORIGIN },
+		headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'text/html', origin: ORIGIN },
 		redirect: 'manual'
 	});
 	assert.equal(response.status, 303);
@@ -117,28 +118,28 @@ test('the language switch stores a cookie and keeps the URL', async () => {
 	assert.match(english.body, /<html lang="en">/);
 	assert.match(english.body, /<title>google · Surge rule set \| Surge Geosite<\/title>/);
 
-	const offsite = await stack.fetch('/settings/lang', {
+	const offsite = await stack.fetch('/settings?/lang', {
 		method: 'POST',
 		body: new URLSearchParams({ lang: 'zh', back: '//evil.test/' }),
-		headers: { 'content-type': 'application/x-www-form-urlencoded', origin: ORIGIN },
+		headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'text/html', origin: ORIGIN },
 		redirect: 'manual'
 	});
 	assert.equal(offsite.headers.get('location'), '/');
 });
 
 test('the theme switch stores a cookie and renders it on the server', async () => {
-	const response = await stack.fetch('/settings/theme', {
+	const response = await stack.fetch('/settings?/theme', {
 		method: 'POST',
 		body: new URLSearchParams({ theme: 'dark', back: '/google' }),
-		headers: { 'content-type': 'application/x-www-form-urlencoded', origin: ORIGIN },
+		headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'text/html', origin: ORIGIN },
 		redirect: 'manual'
 	});
 	assert.equal(response.status, 303);
 	assert.equal(response.headers.get('location'), '/google');
 	const cookie = response.headers.get('set-cookie');
 	assert.match(cookie, /^theme=dark;/);
-	// The page script writes the same cookie when it switches in place.
-	assert.doesNotMatch(cookie, /httponly/i);
+	// Preferences are written by form actions, so client code need not read the cookie.
+	assert.match(cookie, /httponly/i);
 
 	const dark = await html('/google', { headers: { cookie: 'theme=dark' } });
 	assert.match(dark.body, /<html lang="zh-CN" data-theme="dark">/);
@@ -160,16 +161,18 @@ test('the theme toggle switches the palette in place and persists the choice', a
 	});
 	await page.getByRole('button', { name: '切换到深色模式' }).click();
 	assert.equal(await page.evaluate(() => window.__themeTest), true);
-	assert.equal(await html.getAttribute('data-theme'), 'dark');
+	await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
 	assert.equal(await background(), 'rgb(15, 15, 14)');
-	assert.match(await page.evaluate(() => document.cookie), /(?:^|; )theme=dark(?:;|$)/);
+	const cookie = (await page.context().cookies()).find((cookie) => cookie.name === 'theme');
+	assert.equal(cookie.value, 'dark');
+	assert.equal(cookie.httpOnly, true);
 
 	await page.reload();
 	assert.equal(await html.getAttribute('data-theme'), 'dark');
 	assert.equal(await background(), 'rgb(15, 15, 14)');
 
 	await page.getByRole('button', { name: '切换到浅色模式' }).click();
-	assert.equal(await html.getAttribute('data-theme'), 'light');
+	await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
 	assert.equal(await background(), 'rgb(255, 255, 255)');
 
 	await page.reload();
@@ -209,12 +212,19 @@ test('robots.txt and the sitemap point at every page', async () => {
 test('search filters the directory as you type', async (t) => {
 	const page = await open(t, '/');
 	await screenshot(page, 'home-desktop');
+	const requests = [];
+	page.on('request', (request) => requests.push(request.url()));
 	await page.getByRole('searchbox').fill('net');
 	await page.waitForFunction(() => location.search === '?q=net');
 	assert.equal(await page.locator('[data-name]:visible').count(), 1);
 	assert.equal(await page.locator('[data-group-link]:visible').count(), 1);
+	await page.getByRole('searchbox').fill('zzz');
+	await page.waitForFunction(() => document.querySelector('[data-empty]').textContent.includes('“zzz”'));
+	assert.equal(await page.locator('[data-name]:visible').count(), 0);
 	await page.getByRole('searchbox').fill('');
+	await page.waitForFunction(() => location.search === '');
 	assert.equal(await page.locator('[data-name]:visible').count(), 5);
+	assert.deepEqual(requests, [], 'filtering the loaded directory must not fetch server data');
 	await page.getByRole('searchbox').fill('youtube');
 	await page.getByRole('searchbox').press('Enter');
 	await page.waitForURL('**/youtube');
@@ -244,6 +254,7 @@ test('mode and tag switches update the links, counts and preview in place', asyn
 
 	// Strict mode drops the regex youtube contributes; the fetched rule set must agree with the metadata.
 	await page.locator('[data-tag-link=""]').click();
+	await page.waitForFunction(() => location.search === '?mode=strict');
 	const strict = await page.locator('[data-mode-link="strict"] small').textContent();
 	assert.equal(strict, '245');
 	await page.waitForFunction((count) => document.querySelector('[data-preview-total]').textContent === `共 ${count} 条`, strict);
@@ -256,7 +267,78 @@ test('mode and tag switches update the links, counts and preview in place', asyn
 	await page.locator('[data-copy-url="surge"][data-done]').waitFor();
 	assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `${ORIGIN}/geosite/strict/google`);
 	await page.getByRole('button', { name: '复制 mihomo 链接' }).click();
+	await page.locator('[data-copy-url="mrs"][data-done]').waitFor();
 	assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `${ORIGIN}/geosite-mrs/google`);
+});
+
+test('client navigation and browser history keep rule selections and preferences consistent', async (t) => {
+	const page = await open(t, '/google');
+	await page.evaluate(() => (window.__navigationTest = true));
+	await page.locator('[data-tag-link="cn"]').click();
+	await page.waitForURL('**/google?tag=cn');
+	await page.locator('[data-mode-link="strict"]').click();
+	await page.waitForURL('**/google?mode=strict&tag=cn');
+	await page.goBack();
+	await page.waitForURL('**/google?tag=cn');
+	await page.waitForFunction(() => document.querySelector('[data-mode-link="balanced"]').getAttribute('aria-current') === 'true');
+	assert.equal(await page.locator('[data-url="surge"]').textContent(), 'surge.test/geosite/google@cn');
+	await page.goForward();
+	await page.waitForURL('**/google?mode=strict&tag=cn');
+	await page.waitForFunction(() => document.querySelector('[data-url="surge"]').textContent === 'surge.test/geosite/strict/google@cn');
+
+	await page.locator('.side a[href="/youtube"]').first().click();
+	await page.waitForURL('**/youtube');
+	await page.waitForFunction(() => document.querySelector('h1').textContent === 'youtube');
+	assert.equal(await page.locator('[data-url="surge"]').textContent(), 'surge.test/geosite/youtube');
+	await page.locator('footer a[href="/about"]').click();
+	await page.waitForURL('**/about');
+	await page.evaluate(() => scrollTo(0, 650));
+	await page.getByRole('button', { name: '切换到深色模式' }).click();
+	await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+	assert.equal(await page.evaluate(() => scrollY), 650);
+	await page.getByRole('button', { name: 'EN', exact: true }).click();
+	await page.waitForFunction(() => document.documentElement.lang === 'en');
+	assert.match(await page.title(), /Surge Geosite guide/);
+	assert.equal(new URL(page.url()).pathname, '/about');
+	assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+	assert.equal(await page.evaluate(() => window.__navigationTest), true, 'all navigation should stay in the hydrated document');
+});
+
+test('a filtered URL survives enhanced language and theme forms', async (t) => {
+	const page = await open(t, '/');
+	await page.getByRole('searchbox').fill('net');
+	await page.waitForFunction(() => location.search === '?q=net');
+	await page.getByRole('button', { name: 'EN', exact: true }).click();
+	await page.waitForFunction(() => document.documentElement.lang === 'en');
+	assert.equal(new URL(page.url()).search, '?q=net');
+	assert.equal(await page.locator('[data-name]:visible').count(), 1);
+	await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+	await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+	assert.equal(new URL(page.url()).search, '?q=net');
+	assert.equal(await page.getByRole('searchbox').inputValue(), 'net');
+	await page.reload();
+	assert.equal(await page.locator('[data-name]:visible').count(), 1);
+});
+
+test('search, rule links and preference forms work without JavaScript', async (t) => {
+	const page = await open(t, '/?q=goo', undefined, { javaScriptEnabled: false, colorScheme: 'dark' });
+	assert.equal(await page.locator('[data-name]:visible').count(), 1);
+	await page.getByRole('searchbox').fill('netflix');
+	await page.getByRole('searchbox').press('Enter');
+	await page.waitForURL('**/?q=netflix');
+	await page.locator('[data-name="netflix"] a').click();
+	await page.waitForURL('**/netflix');
+	await page.locator('[data-mode-link="full"]').click();
+	await page.waitForURL('**/netflix?mode=full');
+	assert.equal(await page.locator('[data-url="surge"]').textContent(), 'surge.test/geosite/full/netflix');
+	await page.getByRole('button', { name: '切换到浅色模式' }).click();
+	await page.waitForLoadState('networkidle');
+	assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+	assert.equal(new URL(page.url()).search, '?mode=full');
+	await page.getByRole('button', { name: 'EN', exact: true }).click();
+	await page.waitForLoadState('networkidle');
+	assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+	assert.match(await page.title(), /netflix · Surge rule set/);
 });
 
 test('short list pages keep the column divider to the bottom', async (t) => {
@@ -277,6 +359,6 @@ test('phone layouts do not scroll sideways', async (t) => {
 		// Every index label and copy button stays on one line, the size of its neighbours.
 		const heights = await page.locator('.jump a, .urls .icon').evaluateAll((items) => [...new Set(items.map((item) => item.getBoundingClientRect().height))]);
 		assert.ok(heights.length <= 2, `${pathname}: ${heights}`);
-		await screenshot(page, `${pathname === '/' ? 'home' : 'list'}-phone`);
+		await screenshot(page, `${pathname === '/' ? 'home' : pathname === '/about' ? 'guide' : 'list'}-phone`);
 	}
 });

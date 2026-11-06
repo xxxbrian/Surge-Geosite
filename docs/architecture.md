@@ -110,14 +110,16 @@ the upstream Go writers by `scripts/verify-formats`.
 
 ## Website
 
-- `/` lists every dataset as a link; `/<list>` is the page of one list, with its Surge, sing-box and
-  mihomo URLs. Both render on the server
-  only, and `static/enhance.js` adds live search, copying and in-place mode and tag switching.
+- `/` lists every rule set as a link; `/<list>` is the page of one list, with its Surge, sing-box and
+  mihomo URLs. Pages render on the server and hydrate in the browser. Svelte components handle
+  search and copying; mode and tag links use SvelteKit client navigation and server loaders.
+  Search uses shallow navigation to filter the loaded directory without another request.
 - `/about` is the guide: client configuration, modes and regex conversion, updates, metadata and the
   data license.
 - The language is a cookie (`zh` by default, `en`), and so is the theme (`light` or `dark`, the
-  system preference otherwise). URLs carry neither. Pages vary on `Cookie` and are cached at the
-  edge for five minutes.
+  system preference otherwise). Named form actions at `/settings` write the HttpOnly cookies;
+  `$app/forms` enhances the forms without changing their no-JavaScript behavior. URLs carry
+  neither preference. Pages vary on `Cookie` and are cached at the edge for five minutes.
 - `/sitemap.xml` lists the home page, the guide and every list page; `/robots.txt` points at it.
 
 ## Environments

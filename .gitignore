@@ -26,6 +26,8 @@ packages/*/dist/
 packages/panel/.astro/
 packages/panel/.svelte-kit/
 packages/panel/.wrangler/
+packages/panel/output/playwright/
+packages/panel/.playwright-cli/
 
 # Cloudflare Wrangler local state
 .wrangler/

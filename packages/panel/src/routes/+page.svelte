@@ -1,10 +1,20 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import Head from '#lib/components/head.svelte';
 	import { formatVersion } from '#lib/geosite.ts';
 	import { formatNumber, t } from '#lib/i18n.ts';
 
-	let { data } = $props();
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 	const lang = $derived(data.lang);
+	const query = $derived(((page.shallow?.url ?? page.url).searchParams.get('q') ?? '').trim().toLowerCase());
+	const groups = $derived(data.groups.map((group) => ({
+		...group,
+		items: group.items.map((list) => ({ ...list, match: list.name.includes(query) })),
+		match: group.items.some((list) => list.name.includes(query))
+	})));
+	const matches = $derived(groups.reduce((total, group) => total + group.items.filter((list) => list.match).length, 0));
 </script>
 
 <Head meta={data.meta} />
@@ -28,17 +38,17 @@
 	</p>
 
 	<nav class="jump" aria-label={t(lang, 'indexNav')}>
-		{#each data.groups as group (group.key)}
+		{#each groups as group (group.key)}
 			<a href="#g-{group.key}" data-group-link={group.key} hidden={!group.match}>{group.label}</a>
 		{/each}
 	</nav>
 
-	<p class="empty" data-empty hidden={data.matches > 0}>
-		{t(lang, 'noMatch', { q: data.query })}
+	<p class="empty" data-empty hidden={matches > 0}>
+		{t(lang, 'noMatch', { q: query })}
 		<a href="/">{t(lang, 'showAll')}</a>
 	</p>
 
-	{#each data.groups as group (group.key)}
+	{#each groups as group (group.key)}
 		<section class="group" id="g-{group.key}" data-group={group.key} hidden={!group.match}>
 			<h2>{group.label}</h2>
 			<ul class="cols">

@@ -1,16 +1,19 @@
 <script lang="ts">
+	import { navigating, page } from '$app/state';
 	import Head from '#lib/components/head.svelte';
-	import { CLIENTS, clientUrl, displayUrl, formatVersion, MODES, ruleUrl, type Mode } from '#lib/geosite.ts';
-	import CopyIcon from '#lib/components/copy-icon.svelte';
+	import RuleUrl from '#lib/components/rule-url.svelte';
+	import { CLIENTS, clientUrl, formatVersion, MODES, ruleUrl, type Mode } from '#lib/geosite.ts';
 	import { formatNumber, t } from '#lib/i18n.ts';
-	import { inlineJson } from '#lib/seo.ts';
 
-	let { data } = $props();
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 	const lang = $derived(data.lang);
 	const detail = $derived(data.detail);
 	const host = $derived(data.origin.replace(/^https?:\/\//, ''));
 	const ruleCount = $derived(data.tag ? (detail.filters[data.tag]?.[data.mode] ?? 0) : detail.rules[data.mode]);
 	const maxSource = $derived(detail.sources[0]?.entries ?? 1);
+	const loading = $derived(navigating.to?.url.pathname === page.url.pathname);
 
 	function href(mode: Mode, tag: string | null): string {
 		const query = new URLSearchParams();
@@ -23,16 +26,7 @@
 
 <Head meta={data.meta} />
 
-<main
-	class="list"
-	data-list={detail.name}
-	data-origin={data.origin}
-	data-mode={data.mode}
-	data-tag={data.tag ?? ''}
-	data-loading={t(lang, 'loading')}
-	data-no-rules={t(lang, 'noRules')}
->
-	{@html `<script type="application/json" data-counts>${inlineJson({ rules: detail.rules, filters: detail.filters })}</script>`}
+<main class="list">
 	<div class="doc">
 		<nav class="crumb"><a href="/">{host}</a> / {detail.name}</nav>
 		<h1 class="name">{detail.name}</h1>
@@ -44,7 +38,7 @@
 			<span>{t(lang, 'upstream', { v: formatVersion(detail.tag) })}</span>
 		</p>
 
-		<div class="controls">
+		<div class="controls" data-sveltekit-reset="false">
 			<div class="control">
 				<span class="label">{t(lang, 'mode')}</span>
 				<span class="seg">
@@ -73,14 +67,7 @@
 		<div class="urls">
 			<ul>
 				{#each CLIENTS as client (client.key)}
-					{@const url = clientUrl(client.key, data.origin, data.mode, detail.name, data.tag)}
-					<li>
-						<span class="client">{client.label}</span>
-						<a class="url" href={url} data-url={client.key} rel="nofollow">{displayUrl(url)}</a>
-						<button type="button" class="icon" data-copy-url={client.key} aria-label={t(lang, 'copyLink', { client: client.label })}>
-							<CopyIcon />
-						</button>
-					</li>
+					<RuleUrl {client} url={clientUrl(client.key, data.origin, data.mode, detail.name, data.tag)} {lang} />
 				{/each}
 			</ul>
 			{#if detail.formats.mrs?.dropped}<p class="hint">{t(lang, 'mrsDropped', { n: detail.formats.mrs.dropped })}</p>{/if}
@@ -89,11 +76,11 @@
 		<section class="sec">
 			<h2>
 				<span>{t(lang, 'preview')}</span>
-				<span data-preview-total data-template={t(lang, 'previewTotal')}>{t(lang, 'previewTotal', { n: data.preview.total })}</span>
+				<span data-preview-total>{t(lang, 'previewTotal', { n: data.preview.total })}</span>
 			</h2>
-			<pre data-preview>{data.preview.lines.length ? data.preview.lines.join('\n') : t(lang, 'noRules')}</pre>
+			<pre data-preview aria-busy={loading}>{data.preview.lines.length ? data.preview.lines.join('\n') : t(lang, 'noRules')}</pre>
 			<p class="more-row" data-more hidden={data.preview.total <= data.preview.lines.length}>
-				<a class="more" href={ruleUrl(data.origin, data.mode, detail.name, data.tag)} data-raw-link data-template={t(lang, 'viewAll')} rel="nofollow"
+				<a class="more" href={ruleUrl(data.origin, data.mode, detail.name, data.tag)} data-raw-link data-sveltekit-reload rel="nofollow"
 					>{t(lang, 'viewAll', { n: data.preview.total })}</a
 				>
 			</p>

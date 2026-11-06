@@ -35,12 +35,11 @@
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.55 var(--sans); min-height: 100dvh; display: flex; flex-direction: column; }
-body > main { flex: 1; }
+main { flex: 1; min-width: 0; }
 a { color: inherit; }
 code, pre, input, button { font-family: var(--mono); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 [hidden] { display: none !important; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* header */
 .top { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px var(--gutter); background: var(--bg); border-bottom: 1px solid var(--line); }

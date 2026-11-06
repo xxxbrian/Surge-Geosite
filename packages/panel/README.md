@@ -13,14 +13,16 @@ The website at `surge.bojin.co`, built with SvelteKit 3 on Cloudflare Workers.
   `?mode=` and `?tag=` select what the page shows; the canonical URL is always `/<list>`.
 - `/sitemap.xml`, `/robots.txt`, `/llms.txt`.
 
-Pages render on the server only (`csr = false`); no framework code ships to the browser.
-`static/enhance.js` adds live search, copying and in-place mode and tag switches, and every one of
-those also works without it through plain links and forms.
+Pages use SvelteKit's default server rendering and client hydration. The initial HTML contains the
+full directory, rule previews and metadata. Svelte components handle live search and copying;
+mode and tag links use client navigation to rerun the server loader and update the page together.
+Search uses shallow navigation because the full directory is already loaded. Links and forms also
+work without JavaScript.
 
-The interface language comes from the `lang` cookie (`zh` by default, `en`), set by the switch in
-the header through `POST /settings/lang`. The theme comes from the `theme` cookie (`light` or
-`dark`; the system preference otherwise), set by the header toggle through `POST /settings/theme`
-or in place by the page script. URLs carry neither.
+The interface language comes from the `lang` cookie (`zh` by default, `en`); the theme comes from
+the `theme` cookie (`light` or `dark`; the system preference otherwise). The header submits to the
+named `lang` and `theme` form actions at `/settings`, enhanced with `$app/forms`. The actions write
+HttpOnly cookies and redirect to the current page. URLs carry neither preference.
 
 ## Data
 

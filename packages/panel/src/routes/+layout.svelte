@@ -1,57 +1,40 @@
 <script lang="ts">
 	import '#lib/app.css';
+	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import CloudflareIcon from '#lib/components/cloudflare-icon.svelte';
 	import GitHubIcon from '#lib/components/github-icon.svelte';
-	import { t } from '#lib/i18n.ts';
-	import { nextTheme } from '#lib/theme.ts';
+	import Search from '#lib/components/search.svelte';
+	import ThemeToggle from '#lib/components/theme-toggle.svelte';
+	import { keepPage } from '#lib/forms.ts';
+	import { htmlLang, t } from '#lib/i18n.ts';
 
-	let { data, children } = $props();
+	import type { LayoutProps } from './$types';
+
+	let { data, children }: LayoutProps = $props();
 	const lang = $derived(data.lang);
-	const back = $derived(`${page.url.pathname}${page.url.search}`);
-	const query = $derived(page.url.pathname === '/' ? (page.url.searchParams.get('q') ?? '') : '');
-	const next = $derived(nextTheme(data.theme));
+	const url = $derived(page.shallow?.url ?? page.url);
+	const back = $derived(`${url.pathname}${url.search}${url.hash}`);
+
+	// The server supplies these on first render; keep the document root in sync after navigation.
+	$effect(() => {
+		document.documentElement.lang = htmlLang(data.lang);
+		if (data.theme) document.documentElement.dataset.theme = data.theme;
+		else delete document.documentElement.dataset.theme;
+	});
 </script>
 
 <header class="top">
 	<a class="brand" href="/">Surge Geosite</a>
-	<form class="search" action="/" method="get" role="search">
-		<input
-			type="search"
-			name="q"
-			value={query}
-			placeholder={t(lang, 'search')}
-			aria-label={t(lang, 'searchLabel')}
-			autocomplete="off"
-			spellcheck="false"
-			data-search
-		/>
-	</form>
+	<Search {lang} />
 	<nav class="tools">
 		<a class="tool" href="https://ip.bojin.co/split-tunnel" rel="noopener" target="_blank">{t(lang, 'ipCheck')}</a>
-		<form class="seg" method="post" action="/settings/lang" aria-label={t(lang, 'language')}>
+		<form class="seg" method="post" action="/settings?/lang" use:enhance={keepPage} aria-label={t(lang, 'language')}>
 			<input type="hidden" name="back" value={back} />
 			<button name="lang" value="zh" aria-pressed={lang === 'zh'}>中</button>
 			<button name="lang" value="en" aria-pressed={lang === 'en'}>EN</button>
 		</form>
-		<form class="theme" method="post" action="/settings/theme" data-theme-form>
-			<input type="hidden" name="back" value={back} />
-			<button type="submit" name="theme" value={next} class="tool square" data-theme-toggle>
-				<span class="to-dark">
-					<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-						<path d="M13.4 9.7A6 6 0 0 1 6.3 2.6a6 6 0 1 0 7.1 7.1Z" />
-					</svg>
-					<span class="sr-only">{t(lang, 'themeToDark')}</span>
-				</span>
-				<span class="to-light">
-					<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-						<circle cx="8" cy="8" r="3.1" />
-						<path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.3 3.3l1.1 1.1M11.6 11.6l1.1 1.1M12.7 3.3l-1.1 1.1M4.4 11.6l-1.1 1.1" />
-					</svg>
-					<span class="sr-only">{t(lang, 'themeToLight')}</span>
-				</span>
-			</button>
-		</form>
+		<ThemeToggle {lang} {back} />
 		<a class="tool square" href="https://github.com/xxxbrian/Surge-Geosite" rel="noopener" target="_blank" aria-label="GitHub">
 			<GitHubIcon />
 		</a>
