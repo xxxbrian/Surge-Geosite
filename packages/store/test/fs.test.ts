@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -36,6 +36,7 @@ describe("FsObjectStore", () => {
 
     await fs.delete(["versions/v1/surge.pack", "missing"]);
     expect(await fs.head("versions/v1/surge.pack")).toBeNull();
+    expect(await readdir(root!)).toEqual(["state"]);
   });
 
   test("honors write conditions", async () => {

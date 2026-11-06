@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { open, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readdir, readFile, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { ByteRange, ObjectInfo, ObjectStore, PutOptions } from "./object-store.js";
@@ -52,7 +52,20 @@ export class FsObjectStore implements ObjectStore {
   }
 
   async delete(keys: readonly string[]): Promise<void> {
-    await Promise.all(keys.map((key) => rm(this.#path(key), { force: true })));
+    for (const key of keys) {
+      const file = this.#path(key);
+      await rm(file, { force: true });
+      // Object stores have no directories; drop the ones a deletion leaves empty.
+      for (let dir = path.dirname(file); dir !== this.root && dir.startsWith(this.root); dir = path.dirname(dir)) {
+        try {
+          await rmdir(dir);
+        } catch (error) {
+          const code = (error as NodeJS.ErrnoException).code;
+          if (code === "ENOTEMPTY" || code === "EEXIST" || code === "ENOENT") break;
+          throw error;
+        }
+      }
+    }
   }
 
   async *list(prefix: string): AsyncIterable<ObjectInfo> {
