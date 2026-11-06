@@ -1,75 +1,76 @@
 <div align="center">
   <h1>Surge Geosite</h1>
-  <p>Automatically converts <code>v2fly/domain-list-community</code> datasets into ready-to-use Surge rules.</p>
+  <p><code>v2fly/domain-list-community</code> geosite lists as Surge rule sets, plus sing-box and mihomo formats, following upstream releases within minutes.</p>
   <p>
     English | <a href="./README.zh-CN.md">中文</a>
   </p>
   <p>
-    <a href="https://surge.bojin.co"><strong>Open Dashboard</strong></a>
+    <a href="https://surge.bojin.co"><strong>Browse the lists</strong></a>
   </p>
 </div>
 
 <p align="center">
-  <img src="./docs/assets/panel-dashboard.png" alt="Surge Geosite Dashboard" />
+  <img src="./docs/assets/panel-dashboard.png" alt="Surge Geosite list page" />
 </p>
 
-## Direct Use
+## Use
 
-1. Open the dashboard: https://surge.bojin.co.
-2. Search and select a dataset.
-3. Copy the generated raw URL.
-4. Paste it into your Surge rules.
+Every list has a page at `https://surge.bojin.co/<list>` with a ready-to-copy rule line. The rule
+URLs are:
 
-If you want to use rule URLs directly, the format is:
+| Client | URL |
+| --- | --- |
+| Surge | `https://surge.bojin.co/geosite/<list>` |
+| Surge, other mode | `https://surge.bojin.co/geosite/<mode>/<list>` |
+| sing-box (`.srs`) | `https://surge.bojin.co/geosite-srs/<list>` |
+| mihomo (`.mrs`) | `https://surge.bojin.co/geosite-mrs/<list>` |
 
-- Rules path: `https://surge.bojin.co/geosite/:name_with_filter`
-
-`name_with_filter` has two forms:
-
-- Without filter: `apple`
-  Returns the full rules for the `apple` dataset.
-- With filter: `apple@cn`
-  Returns only rules tagged with `@cn`.
-
-Surge example:
+Append `@<tag>` to a list to keep only entries carrying that tag, e.g. `apple@cn`. Tags work for all
+three formats.
 
 ```ini
 [Rule]
 RULE-SET,https://surge.bojin.co/geosite/apple@cn,DIRECT
 RULE-SET,https://surge.bojin.co/geosite/strict/category-ads-all,REJECT
+RULE-SET,https://surge.bojin.co/geosite/google,PROXY
 ```
 
-## Advanced Usage
+### Modes
 
-### API
+Upstream regex rules have no exact Surge equivalent, so Surge rule sets come in three modes:
 
-- `GET /geosite` returns `{ [listName]: filters[] }`
-- `GET /geosite/:name_with_filter` (default mode: `balanced`)
-- `GET /geosite/:mode/:name_with_filter`
+- `strict`: keeps only regexes that convert losslessly.
+- `balanced` (default): converts conservatively and prefers leaving a rule out over a false match.
+- `full`: converts as many regexes as possible; may over-match.
 
-### Mode Guide
+`.srs` keeps keywords and regexes natively. mihomo's domain rule sets cannot express them, so `.mrs`
+leaves them out; each list page shows how many.
 
-- `strict`: only lossless regex conversion
-- `balanced`: conservative conversion that prioritizes avoiding false matches; omissions are allowed (default)
-- `full`: most permissive conversion (widest coverage, highest over-match risk)
+### Metadata API
 
-## For Maintainers
+- `GET /geosite`: `{ [list]: tags[] }`
+- `GET /geosite-meta`: every list with its tags and rule counts, for the current upstream release
+- `GET /geosite-meta/<list>`: one list's description, inclusions, tags and entry origins
 
-Local dev:
+Responses carry content-hash `ETag`s; unchanged lists answer revalidation with `304` across upstream
+releases. See [`llms.txt`](https://surge.bojin.co/llms.txt) for a machine-readable reference.
+
+## Development
 
 ```bash
 pnpm install
+pnpm check          # type checks and unit tests
 pnpm build
-pnpm test
-pnpm panel:dev
+pnpm build:real     # build ./domain-list-community/data into ./out with the CLI
 pnpm worker:dev
+pnpm panel:dev
 ```
 
-Deploy:
+Deploy (staging first, then production):
 
 ```bash
-pnpm panel:deploy
-pnpm worker:deploy
+pnpm worker:deploy:staging && pnpm panel:deploy:staging
+pnpm worker:deploy && pnpm panel:deploy
 ```
 
-Technical architecture: [docs/architecture.md](./docs/architecture.md)
+Architecture: [docs/architecture.md](./docs/architecture.md)

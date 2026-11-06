@@ -1,69 +1,136 @@
 # Surge Geosite Architecture
 
-This document keeps the technical runtime/ops details for maintainers and contributors.
+This document describes how the service is built and run, for maintainers and contributors.
+
+## Packages
+
+| Package | Role |
+| --- | --- |
+| `packages/core` | Pure functions: parse upstream list files, resolve inclusions with the same semantics as the upstream builder, convert to Surge rules, encode sing-box `.srs` and mihomo `.mrs`, describe lists, and stream every artifact of a snapshot. No I/O. |
+| `packages/store` | The versioned storage layout: build a release archive into packs and indexes, publish versions, read them back, collect old ones. Adapters for R2, memory and the file system. |
+| `packages/worker` | API Worker: follows upstream releases on a cron and serves rule sets and metadata. |
+| `packages/panel` | Website (SvelteKit): a directory of every list and a page per list, rendered from the API Worker's metadata. |
+| `packages/cli` | Builds and inspects versions locally in the same layout. |
 
 ## Runtime Topology
 
-Production uses two Cloudflare Workers on the same domain:
+```mermaid
+flowchart LR
+  Clients["Surge · sing-box · mihomo"] --> API
+  Browsers["Browsers · crawlers"] --> Panel
+  subgraph Cloudflare
+    Panel["Panel Worker<br/>surge.bojin.co/*"] -- "service binding" --> API["API Worker<br/>surge.bojin.co/geosite*"]
+    API --> R2[("R2<br/>current + previous version")]
+  end
+  API -- "cron, every minute" --> GitHub["v2fly/domain-list-community<br/>releases"]
+```
 
-- API Worker (`packages/worker`)
-  - Serves `/geosite*`
-  - Runs scheduled upstream refresh
-- Panel Worker (`packages/panel`)
-  - Serves dashboard pages (`/`, `/zh`, `/en`, etc.)
-  - Proxies panel-side API calls to geosite endpoints
+The API Worker's route `surge.bojin.co/geosite*` takes precedence over the Panel's `surge.bojin.co/*`,
+so `/geosite`, `/geosite-srs`, `/geosite-mrs` and `/geosite-meta` reach the API Worker directly.
+Both Workers enable Workers Caching.
 
-Recommended route priority:
+## Refresh
 
-1. `surge.bojin.co/geosite*` -> API Worker
-2. `surge.bojin.co/*` -> Panel Worker
+```mermaid
+sequenceDiagram
+  participant C as Cron (every minute)
+  participant G as GitHub
+  participant R as R2
+  C->>R: read state/latest.json
+  C->>G: HEAD releases/latest (redirect names the tag)
+  alt tag is current and its files exist
+    C->>R: record checkedAt
+  else new tag, or current files missing
+    C->>G: GET source archive of the tag
+    C->>C: resolve lists, emit Surge (3 modes) / .srs / .mrs for every list and tag, describe lists
+    C->>R: write versions/{tag}/*, manifest last
+    C->>R: conditional write of state/latest.json (current = new, previous = old)
+    C->>R: delete every other version
+    C->>C: purge the Worker cache
+  end
+```
 
-## Refresh Pipeline
+- The upstream release tag is the version identifier. Releases are built from their source
+  archive, so the build sees inclusions, comments and the file each rule comes from.
+- The switch of `state/latest.json` is conditional on the state read before the build, so concurrent
+  runs cannot overwrite each other. A failed run leaves the published state untouched and the next
+  minute retries.
+- Garbage collection keeps the current and previous versions and skips objects younger than
+  30 minutes, which may belong to a build in progress. Storage stays at two versions.
 
-1. Cron runs every 5 minutes.
-2. Worker sends `HEAD` to the upstream YAML release asset (`dlc.dat_plain.yml`).
-3. If ETag is unchanged: only update the check timestamp when the snapshot and index exist; rebuild missing data.
-4. If ETag changed:
-   - Download YAML once.
-   - Normalize YAML rules into source text.
-   - Validate parse/resolve.
-   - Write snapshot and index to R2.
-   - Atomically switch `state/latest.json`.
+## Storage Layout
 
-## Serve Pipeline
+```text
+state/latest.json                  { schema, current, previous, checkedAt }
+versions/<tag>/source.tar.gz       upstream source archive
+versions/<tag>/surge.pack + .idx   Surge rule sets: <mode>/<list>, <mode>/<list>@<tag>
+versions/<tag>/srs.pack   + .idx   sing-box rule sets: <list>, <list>@<tag>
+versions/<tag>/mrs.pack   + .idx   mihomo rule sets: <list>, <list>@<tag>
+versions/<tag>/lists.pack + .idx   list details: <list>
+versions/<tag>/manifest.json       release summary and every list's tags and rule counts
+```
 
-1. Read `state/latest.json`.
-2. Try `artifacts/v{converterVersion}/{cacheKey}/{mode}/{name[@filter]}.txt`.
-3. If hit: return immediately.
-4. If miss:
-   - Optionally return stale artifact from previous cache key (non-filter path), then rebuild latest in background.
-   - Otherwise build on demand and write artifact.
+A pack is its payloads concatenated; its index maps each key to `[offset, length, content hash]`.
+A version is never modified after it is written.
 
-## API Surface
+## Serving
 
-- `GET /geosite` returns `{ [listName]: filters[] }`
-- `GET /geosite/:name_with_filter` (default mode: `balanced`)
-- `GET /geosite/:mode/:name_with_filter`
+- The API Worker remembers `state/latest.json` per isolate for 30 seconds and keeps each version's
+  manifest and indexes once loaded. An artifact is one ranged R2 read into its pack.
+- ETags are content hashes, so a list that did not change between releases keeps its ETag and
+  clients revalidating with `If-None-Match` get `304`.
+- If the current version's pack cannot be read, the previous version answers.
+- Before the first build completes, requests get `503` with `Retry-After` and start a build.
 
-`name_with_filter` format:
+## API
 
-- `apple` => full converted list
-- `apple@cn` => only rules tagged with `@cn`
+| Path | Response |
+| --- | --- |
+| `GET /geosite` | `{ [list]: tags[] }` |
+| `GET /geosite/<list[@tag]>` | Surge rule set, `balanced` mode |
+| `GET /geosite/<mode>/<list[@tag]>` | Surge rule set, `strict`, `balanced` or `full` |
+| `GET /geosite-srs/<list[@tag]>` | sing-box rule set, version 1 |
+| `GET /geosite-mrs/<list[@tag]>` | mihomo domain rule set; keywords and regexes are left out |
+| `GET /geosite-meta` | Manifest of the current version |
+| `GET /geosite-meta/<list>` | List detail: description, inclusions, tags, entry origins, per-format counts |
 
-## Modes
+Every API response carries `x-robots-tag: noindex` and `x-geosite-version`.
 
-- `strict`: only lossless regex conversion
-- `balanced`: controlled downgrade (default)
-- `full`: most permissive conversion
+## Conversion
 
-## R2 Storage Layout
+- `strict`: only regexes that convert losslessly.
+- `balanced` (default): conservative regex conversion that prefers omissions over false matches.
+- `full`: converts as many regexes as possible; may over-match.
 
-- `state/latest.json`
-- `snapshots/{cacheKey}/sources.json`
-- `snapshots/{cacheKey}/index/geosite.json`
-- `artifacts/v{converterVersion}/{cacheKey}/{mode}/{name[@filter]}.txt`
+`.srs` maps `domain:` to a suffix rule (plus an exact rule for names with a dot), `full:` to an exact
+rule, and keeps keywords and regexes, like SagerNet/sing-geosite. `.mrs` maps `domain:x` to `+.x`
+and `full:x` to `x`, like MetaCubeX/meta-rules-converter. Both are verified byte for byte against
+the upstream Go writers by `scripts/verify-formats`.
 
-## Operations
+## Website
 
-- Preserve snapshots referenced by the current and previous cache keys; only artifacts may expire solely by age.
-- CLI (`packages/cli`) is for local debug/verification, not required in production serving path.
+- `/` lists every dataset as a link; `/<list>` is the page of one list. Both render on the server
+  only, and `static/enhance.js` adds live search, copying and in-place mode and tag switching.
+- The language is a cookie (`zh` by default, `en`); URLs carry no language. Pages vary on `Cookie`
+  and are cached at the edge for five minutes.
+- `/sitemap.xml` lists the home page and every list page; `/robots.txt` points at it.
+
+## Environments
+
+| | Production | Staging |
+| --- | --- | --- |
+| Panel | `surge-geosite-panel`, route `surge.bojin.co/*` | `surge-geosite-panel-staging`, custom domain `v3.surge.bojin.co`, `noindex` |
+| API | `surge-geosite`, route `surge.bojin.co/geosite*` | `surge-geosite-staging`, route `v3.surge.bojin.co/geosite*` |
+| Bucket | `surge-geosite-v3` | `surge-geosite-v3-staging` |
+
+Upstream URLs are Worker variables (`UPSTREAM_RELEASE_URL`, `UPSTREAM_ARCHIVE_URL`), so tests run
+the whole system against a mocked upstream.
+
+## Testing
+
+- Unit tests per package (`pnpm test`).
+- `packages/worker`: `test:runtime` runs the bundled Worker and the R2 contract in local workerd.
+- `packages/panel`: `test:browser` runs the built panel and the bundled API Worker together in local
+  workerd and checks pages over HTTP and in Chromium.
+- Opt-in audits: core's upstream equivalence audit compares every resolved list with the upstream
+  release's plain YAML; `scripts/verify-formats` checks `.srs` and `.mrs` against the upstream Go code.

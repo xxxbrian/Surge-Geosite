@@ -1,62 +1,35 @@
 # Surge Geosite
 
-> Converts v2fly/domain-list-community geosite datasets into ready-to-use Surge rulesets. It also provides cached/mirrored sing-box `.srs` and Mihomo `.mrs` artifact endpoints.
+> Serves every v2fly/domain-list-community geosite list as a Surge rule set, a sing-box `.srs` rule set and a mihomo `.mrs` rule set. A new upstream release is live within minutes.
 
-`balanced` is the normal default mode. `strict` and `full` exist for explicit conversion tradeoffs.
+`balanced` is the default Surge mode. Append `@tag` to a list name to keep only entries with that tag, e.g. `apple@cn`.
 
-This file is a concise LLM-readable summary. For full API behavior, examples, and implementation details, read [`/llms-full.txt`](https://surge.bojin.co/llms-full.txt).
+This is a concise summary. For full API behavior, read [`/llms-full.txt`](https://surge.bojin.co/llms-full.txt).
 
 ## Key Resources
 
-- [Full LLM reference](https://surge.bojin.co/llms-full.txt): Complete API behavior, mode details, error handling, and examples.
-- [Available geosite index](https://surge.bojin.co/geosite): Available list names and known filters.
-- [English dashboard](https://surge.bojin.co/en): Human UI for discovering lists and copying URLs.
-- [Chinese dashboard](https://surge.bojin.co/zh): Chinese human UI for discovering lists and copying URLs.
+- [Full LLM reference](https://surge.bojin.co/llms-full.txt): endpoints, modes, tags, caching and errors.
+- [List directory](https://surge.bojin.co/): every list, with a page per list such as [google](https://surge.bojin.co/google).
+- [Manifest](https://surge.bojin.co/geosite-meta): every list with its tags and rule counts.
 
 ## API Endpoints
 
-- [`/geosite`](https://surge.bojin.co/geosite): Return the available geosite list index.
-- [`/geosite/{name}`](https://surge.bojin.co/geosite/google): Return a Surge ruleset in default `balanced` mode.
-- [`/geosite/{mode}/{name}`](https://surge.bojin.co/geosite/balanced/google): Return a Surge ruleset for `strict`, `balanced`, or `full` mode.
-- [`/geosite/{mode}/{name}@{filter}`](https://surge.bojin.co/geosite/balanced/apple%40cn): Return only entries tagged with a filter such as `@cn`.
-- [`/geosite-srs/{name}`](https://surge.bojin.co/geosite-srs/google): Return a sing-box `.srs` artifact.
-- [`/geosite-mrs/{name}`](https://surge.bojin.co/geosite-mrs/google): Return a Mihomo `.mrs` artifact.
+- [`/geosite`](https://surge.bojin.co/geosite): `{ list: tags[] }` index.
+- [`/geosite/{name}`](https://surge.bojin.co/geosite/google): Surge rule set, `balanced` mode.
+- [`/geosite/{mode}/{name}`](https://surge.bojin.co/geosite/strict/google): Surge rule set in `strict`, `balanced` or `full` mode.
+- [`/geosite/{name}@{tag}`](https://surge.bojin.co/geosite/apple@cn): only entries tagged `cn`.
+- [`/geosite-srs/{name}`](https://surge.bojin.co/geosite-srs/google): sing-box rule set (version 1); `@tag` works too.
+- [`/geosite-mrs/{name}`](https://surge.bojin.co/geosite-mrs/google): mihomo domain rule set; `@tag` works too.
+- [`/geosite-meta/{name}`](https://surge.bojin.co/geosite-meta/google): one list's description, inclusions, tags and entry origins.
 
 ## Modes
 
-- `balanced`: Default and recommended mode for normal use.
-- `strict`: Conservative conversion for avoiding lossy regex conversion.
-- `full`: Maximum coverage with higher over-match risk.
-
-## Names And Filters
-
-- List names are lowercase, for example `google`, `apple`, or `category-ads-all`.
-- Filters use the `@filter` suffix, for example `apple@cn`.
-- URL-encode `@` as `%40` when needed by clients or tools.
+- `balanced`: default; converts regexes conservatively and prefers omissions over false matches.
+- `strict`: keeps only regexes that convert losslessly.
+- `full`: converts as many regexes as possible; may over-match.
 
 ## Usage Notes
 
-- `/geosite` is the index endpoint for list discovery.
-- `/geosite/google` is equivalent to `/geosite/balanced/google`.
-- `balanced` is the normal default mode.
-- `strict` is the conservative mode.
-- `full` is the broadest mode and can over-match more than `balanced`.
-- Artifacts are intended for on-demand use. Bulk fetching every list, mode, and filter combination is discouraged.
-
-## Examples
-
-- [`/geosite/balanced/google`](https://surge.bojin.co/geosite/balanced/google): Surge ruleset for `google` in recommended balanced mode.
-- [`/geosite/balanced/apple@cn`](https://surge.bojin.co/geosite/balanced/apple%40cn): Surge ruleset for `apple` entries tagged `@cn`.
-- [`/geosite-srs/google`](https://surge.bojin.co/geosite-srs/google): sing-box SRS artifact for `google`.
-- [`/geosite-mrs/google`](https://surge.bojin.co/geosite-mrs/google): Mihomo MRS artifact for `google`.
-
-## Errors
-
-- `400`: Invalid name, mode, filter, or path encoding.
-- `404`: List or remote artifact not found.
-- `503`: Geosite data is not ready yet.
-
-## Source
-
-- [GitHub repository](https://github.com/xxxbrian/Surge-Geosite): Source code and maintainer documentation.
-- [domain-list-community](https://github.com/v2fly/domain-list-community): Upstream geosite data source.
+- List names and tags are lowercase, e.g. `google`, `category-ads-all`, `apple@cn`.
+- Encode `@` as `%40` if a client requires it.
+- `.mrs` leaves out keyword and regex entries, which mihomo domain rule sets cannot express.
