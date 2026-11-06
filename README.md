@@ -15,8 +15,8 @@
 
 ## Use
 
-Every list has a page at `https://surge.bojin.co/<list>` with a ready-to-copy rule line. The rule
-URLs are:
+Every list has a page at `https://surge.bojin.co/<list>` with its Surge, sing-box and mihomo URLs
+ready to copy. The URLs are:
 
 | Client | URL |
 | --- | --- |

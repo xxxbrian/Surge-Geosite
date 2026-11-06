@@ -6,8 +6,8 @@ The website at `surge.bojin.co`, built with SvelteKit 3 on Cloudflare Workers.
 
 - `/`: every list, grouped by initial, as plain links, with a one-line usage reference.
   `?q=` hides lists whose names do not contain the query.
-- `/<list>`: one page per list: description, Surge rule line with mode and tag switches,
-  sing-box and mihomo links, a preview of the first 200 rules, rule origins and inclusions.
+- `/<list>`: one page per list: description, mode and tag switches, copyable Surge, sing-box and
+  mihomo URLs, a preview of the first 200 rules, rule origins and inclusions.
   `?mode=` and `?tag=` select what the page shows; the canonical URL is always `/<list>`.
 - `/sitemap.xml`, `/robots.txt`, `/llms.txt`.
 

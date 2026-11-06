@@ -21,15 +21,21 @@ export function binaryUrl(origin: string, format: 'srs' | 'mrs', name: string, t
 	return `${origin}/geosite-${format}/${listId(name, tag)}`;
 }
 
-/** The policy a Surge user most likely wants for a list: block ads, go direct for CN, proxy the rest. */
-export function policyFor(name: string, tag: string | null): 'REJECT' | 'DIRECT' | 'PROXY' {
-	if (tag === 'ads' || /(^|-)ads($|-)/.test(name)) return 'REJECT';
-	if (tag === 'cn' || name === 'cn' || name.endsWith('-cn')) return 'DIRECT';
-	return 'PROXY';
+export type Client = 'surge' | 'srs' | 'mrs';
+export const CLIENTS: ReadonlyArray<{ key: Client; label: string }> = [
+	{ key: 'surge', label: 'Surge' },
+	{ key: 'srs', label: 'sing-box' },
+	{ key: 'mrs', label: 'mihomo' }
+];
+
+/** The rule set URL each client imports; the Surge one follows the selected mode. */
+export function clientUrl(client: Client, origin: string, mode: Mode, name: string, tag: string | null): string {
+	return client === 'surge' ? ruleUrl(origin, mode, name, tag) : binaryUrl(origin, client, name, tag);
 }
 
-export function ruleSetLine(origin: string, mode: Mode, name: string, tag: string | null): string {
-	return `RULE-SET,${ruleUrl(origin, mode, name, tag)},${policyFor(name, tag)}`;
+/** URLs are shown without the scheme; copying always takes the full URL. */
+export function displayUrl(url: string): string {
+	return url.replace(/^https?:\/\//, '');
 }
 
 export interface Group<T> {
@@ -38,7 +44,7 @@ export interface Group<T> {
 	items: T[];
 }
 
-/** Groups names by first character: digits together, then each letter. */
+/** Groups names by first character: digits together under `#`, then each letter. */
 export function groupByInitial<T extends { name: string }>(items: readonly T[]): Group<T>[] {
 	const groups = new Map<string, Group<T>>();
 	for (const item of items) {
@@ -46,7 +52,7 @@ export function groupByInitial<T extends { name: string }>(items: readonly T[]):
 		const key = /[a-z]/.test(first) ? first : '0-9';
 		let group = groups.get(key);
 		if (!group) {
-			group = { key, label: key === '0-9' ? '0–9' : key.toUpperCase(), items: [] };
+			group = { key, label: key === '0-9' ? '#' : key.toUpperCase(), items: [] };
 			groups.set(key, group);
 		}
 		group.items.push(item);

@@ -21,11 +21,9 @@
 	</section>
 
 	<p class="usage">
-		<code>[Rule] RULE-SET,{data.origin}/geosite/<i>&lt;{t(lang, 'usageList')}&gt;</i>,PROXY</code>
-		<span>{t(lang, 'usageTag')} <code>google<i>@cn</i></code></span>
-		<span>{t(lang, 'usageMode')} <code>/geosite/<i>strict</i>/google</code></span>
-		<span>sing-box <code>/geosite-srs/google</code></span>
-		<span>mihomo <code>/geosite-mrs/google</code></span>
+		<span>{t(lang, 'usageLabel')}</span>
+		<code>{data.origin.replace(/^https?:\/\//, '')}/geosite/<i>&lt;{t(lang, 'usageList')}&gt;</i></code>
+		<span>{t(lang, 'usageHint')}</span>
 	</p>
 
 	<nav class="jump" aria-label={t(lang, 'indexNav')}>

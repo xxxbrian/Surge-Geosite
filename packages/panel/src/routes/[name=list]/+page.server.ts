@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 
-import { DEFAULT_MODE, firstLines, isMode, PREVIEW_LINES, ruleSetLine } from '#lib/geosite.ts';
+import { DEFAULT_MODE, firstLines, isMode, PREVIEW_LINES } from '#lib/geosite.ts';
 import { listMeta } from '#lib/seo.ts';
 import { getDetail, getManifest, getRules, site } from '#lib/server/api.ts';
 import { PAGE_HEADERS } from '#lib/server/http.ts';
@@ -29,7 +29,6 @@ export const load: PageServerLoad = async ({ locals, params, url, setHeaders }) 
 		detail,
 		mode,
 		tag,
-		line: ruleSetLine(origin, mode, detail.name, tag),
 		preview,
 		includes: related(detail.includes.map((item) => item.name)),
 		includedBy: related(detail.includedBy),

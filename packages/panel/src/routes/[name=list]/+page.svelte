@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Head from '#lib/components/head.svelte';
-	import { binaryUrl, formatVersion, MODES, ruleUrl, type Mode } from '#lib/geosite.ts';
+	import { CLIENTS, clientUrl, displayUrl, formatVersion, MODES, ruleUrl, type Mode } from '#lib/geosite.ts';
+	import CopyIcon from '#lib/components/copy-icon.svelte';
 	import { formatNumber, t } from '#lib/i18n.ts';
 	import { inlineJson } from '#lib/seo.ts';
 
@@ -28,7 +29,6 @@
 	data-origin={data.origin}
 	data-mode={data.mode}
 	data-tag={data.tag ?? ''}
-	data-copied={t(lang, 'copied')}
 	data-loading={t(lang, 'loading')}
 	data-no-rules={t(lang, 'noRules')}
 >
@@ -70,16 +70,21 @@
 			{/if}
 		</div>
 
-		<div class="copy">
-			<code id="rule-line" data-line>{data.line}</code>
-			<button type="button" data-copy="rule-line">{t(lang, 'copy')}</button>
+		<div class="urls">
+			<ul>
+				{#each CLIENTS as client (client.key)}
+					{@const url = clientUrl(client.key, data.origin, data.mode, detail.name, data.tag)}
+					<li>
+						<span class="client">{client.label}</span>
+						<a class="url" href={url} data-url={client.key} rel="nofollow">{displayUrl(url)}</a>
+						<button type="button" class="icon" data-copy-url={client.key} aria-label={t(lang, 'copyLink', { client: client.label })}>
+							<CopyIcon />
+						</button>
+					</li>
+				{/each}
+			</ul>
+			{#if detail.formats.mrs?.dropped}<p class="hint">{t(lang, 'mrsDropped', { n: detail.formats.mrs.dropped })}</p>{/if}
 		</div>
-		<p class="alt">
-			<a href={ruleUrl(data.origin, data.mode, detail.name, data.tag)} data-raw-link rel="nofollow">{t(lang, 'rawUrl')}</a>
-			<a href={binaryUrl(data.origin, 'srs', detail.name, data.tag)} data-binary-link="srs" rel="nofollow">sing-box .srs</a>
-			<a href={binaryUrl(data.origin, 'mrs', detail.name, data.tag)} data-binary-link="mrs" rel="nofollow">mihomo .mrs</a>
-			{#if detail.formats.mrs?.dropped}<span>{t(lang, 'mrsDropped', { n: detail.formats.mrs.dropped })}</span>{/if}
-		</p>
 
 		<section class="sec">
 			<h2>

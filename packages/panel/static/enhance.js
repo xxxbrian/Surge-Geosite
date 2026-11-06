@@ -1,31 +1,29 @@
 // Progressive enhancement for server-rendered pages. Without it, search submits a form,
 // and mode and tag switches are plain links; with it, both update the page in place.
-// Rule URLs and policies mirror src/lib/geosite.ts.
+// Rule URLs mirror src/lib/geosite.ts.
 (() => {
 	const PREVIEW_LINES = 200;
 	const search = document.querySelector('[data-search]');
 	const directory = document.querySelector('[data-directory]');
 	const list = document.querySelector('[data-list]');
 
-	// Copy buttons: data-copy names the element whose text is copied.
+	// Copy buttons: data-copy-url names the link whose full URL is copied.
 	document.addEventListener('click', async (event) => {
-		const button = event.target instanceof Element ? event.target.closest('[data-copy]') : null;
-		if (!button) return;
-		const source = document.getElementById(button.dataset.copy);
-		if (!source) return;
-		const label = button.dataset.label ?? button.textContent;
-		button.dataset.label = label;
+		const button = event.target instanceof Element ? event.target.closest('[data-copy-url]') : null;
+		const link = button && document.querySelector(`[data-url="${button.dataset.copyUrl}"]`);
+		if (!link) return;
 		try {
-			await navigator.clipboard.writeText(source.textContent ?? '');
+			await navigator.clipboard.writeText(link.href);
 		} catch {
 			const range = document.createRange();
-			range.selectNodeContents(source);
+			range.selectNodeContents(link);
 			const selection = getSelection();
 			selection?.removeAllRanges();
 			selection?.addRange(range);
 		}
-		button.textContent = list?.dataset.copied ?? label;
-		setTimeout(() => (button.textContent = label), 1200);
+		button.dataset.done = '';
+		clearTimeout(button.doneTimer);
+		button.doneTimer = setTimeout(() => delete button.dataset.done, 1200);
 	});
 
 	if (search && directory) {
@@ -67,12 +65,10 @@
 		let pending = null;
 
 		const id = () => (state.tag ? `${state.name}@${state.tag}` : state.name);
-		const ruleUrl = () => `${state.origin}/geosite/${state.mode === 'balanced' ? '' : `${state.mode}/`}${id()}`;
-		const policy = () => {
-			if (state.tag === 'ads' || /(^|-)ads($|-)/.test(state.name)) return 'REJECT';
-			if (state.tag === 'cn' || state.name === 'cn' || state.name.endsWith('-cn')) return 'DIRECT';
-			return 'PROXY';
-		};
+		const urlFor = (client) =>
+			client === 'surge'
+				? `${state.origin}/geosite/${state.mode === 'balanced' ? '' : `${state.mode}/`}${id()}`
+				: `${state.origin}/geosite-${client}/${id()}`;
 		const setCurrent = (element, current) => {
 			if (current) element.setAttribute('aria-current', 'true');
 			else element.removeAttribute('aria-current');
@@ -80,9 +76,11 @@
 		const countFor = (mode) => (state.tag ? (counts.filters?.[state.tag]?.[mode] ?? 0) : (counts.rules?.[mode] ?? 0));
 
 		const render = () => {
-			list.querySelector('[data-line]').textContent = `RULE-SET,${ruleUrl()},${policy()}`;
-			for (const link of list.querySelectorAll('[data-raw-link]')) link.href = ruleUrl();
-			for (const link of list.querySelectorAll('[data-binary-link]')) link.href = `${state.origin}/geosite-${link.dataset.binaryLink}/${id()}`;
+			for (const link of list.querySelectorAll('[data-url]')) {
+				link.href = urlFor(link.dataset.url);
+				link.textContent = link.href.replace(/^https?:\/\//, '');
+			}
+			for (const link of list.querySelectorAll('[data-raw-link]')) link.href = urlFor('surge');
 			for (const link of list.querySelectorAll('[data-mode-link]')) {
 				const mode = link.dataset.modeLink;
 				setCurrent(link, mode === state.mode);

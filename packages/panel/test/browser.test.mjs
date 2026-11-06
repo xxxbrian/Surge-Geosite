@@ -66,17 +66,20 @@ test('dataset pages describe the list and default to balanced', async () => {
 	assert.match(body, /<title>google · Surge 规则集 \| Surge Geosite<\/title>/);
 	assert.match(body, new RegExp(`<link rel="canonical" href="${ORIGIN}/google"`));
 	assert.match(body, /List of all domains being operated by Google Inc\./);
-	assert.match(body, new RegExp(`RULE-SET,${ORIGIN}/geosite/google,PROXY`));
+	assert.match(body, /<a class="url" href="https:\/\/surge\.test\/geosite\/google" data-url="surge" rel="nofollow">surge\.test\/geosite\/google<\/a>/);
+	assert.match(body, /data-url="srs" rel="nofollow">surge\.test\/geosite-srs\/google</);
+	assert.match(body, /data-url="mrs" rel="nofollow">surge\.test\/geosite-mrs\/google</);
+	assert.doesNotMatch(body, /RULE-SET|PROXY/);
 	assert.match(body, /<a href="\/youtube">youtube/);
 	assert.match(body, /查看全部 246 条/);
 
 	const filtered = await html('/google?mode=strict&tag=cn');
-	assert.match(filtered.body, new RegExp(`RULE-SET,${ORIGIN}/geosite/strict/google@cn,DIRECT`));
+	assert.match(filtered.body, />surge\.test\/geosite\/strict\/google@cn</);
+	assert.match(filtered.body, />surge\.test\/geosite-srs\/google@cn</);
 	assert.match(filtered.body, new RegExp(`<link rel="canonical" href="${ORIGIN}/google"`));
 	assert.match(filtered.body, /DOMAIN-SUFFIX,google\.cn/);
 	assert.doesNotMatch(filtered.body, /DOMAIN-SUFFIX,google\.com/);
 
-	assert.match((await html('/category-ads-all')).body, new RegExp(`RULE-SET,${ORIGIN}/geosite/category-ads-all,REJECT`));
 	const missing = await html('/not-a-list');
 	assert.equal(missing.response.status, 404);
 	assert.equal(missing.response.headers.get('cache-control'), 'public, max-age=60');
@@ -139,23 +142,26 @@ test('search filters the directory as you type', async (t) => {
 	await page.waitForURL('**/youtube');
 });
 
-test('mode and tag switches update the rule line, counts and preview in place', async (t) => {
+test('mode and tag switches update the links, counts and preview in place', async (t) => {
 	const page = await open(t, '/google');
 	await screenshot(page, 'list-desktop');
-	const line = page.locator('[data-line]');
+	const surge = page.locator('[data-url="surge"]');
 	assert.equal(await page.locator('[data-preview]').evaluate((element) => element.textContent.split('\n').length), 200);
 
 	await page.locator('[data-tag-link="cn"]').click();
 	await page.waitForFunction(() => document.querySelector('[data-preview]').textContent === 'DOMAIN-SUFFIX,google.cn');
-	assert.equal(await line.textContent(), `RULE-SET,${ORIGIN}/geosite/google@cn,DIRECT`);
+	assert.equal(await surge.textContent(), 'surge.test/geosite/google@cn');
+	assert.equal(await surge.getAttribute('href'), `${ORIGIN}/geosite/google@cn`);
 	assert.equal(new URL(page.url()).search, '?tag=cn');
 	assert.equal(await page.locator('[data-more]').isHidden(), true);
 	assert.equal(await page.locator('[data-tag-link="cn"]').getAttribute('aria-current'), 'true');
-	assert.equal(await page.locator('[data-binary-link="srs"]').getAttribute('href'), `${ORIGIN}/geosite-srs/google@cn`);
+	assert.equal(await page.locator('[data-url="srs"]').getAttribute('href'), `${ORIGIN}/geosite-srs/google@cn`);
+	assert.equal(await page.locator('[data-url="mrs"]').textContent(), 'surge.test/geosite-mrs/google@cn');
 
 	await page.locator('[data-mode-link="strict"]').click();
 	await page.waitForFunction(() => location.search === '?mode=strict&tag=cn');
-	assert.equal(await line.textContent(), `RULE-SET,${ORIGIN}/geosite/strict/google@cn,DIRECT`);
+	assert.equal(await surge.textContent(), 'surge.test/geosite/strict/google@cn');
+	assert.equal(await page.locator('[data-url="srs"]').textContent(), 'surge.test/geosite-srs/google@cn');
 	assert.equal(await page.locator('[data-rule-count]').textContent(), '1');
 
 	// Strict mode drops the regex youtube contributes; the fetched rule set must agree with the metadata.
@@ -167,15 +173,21 @@ test('mode and tag switches update the rule line, counts and preview in place', 
 	assert.equal(await page.locator('[data-more] a').textContent(), `查看全部 ${strict} 条`);
 
 	await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: stack.url.origin });
-	await page.getByRole('button', { name: '复制' }).click();
-	await page.getByRole('button', { name: '已复制' }).waitFor();
-	assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `RULE-SET,${ORIGIN}/geosite/strict/google,PROXY`);
+	const copySurge = page.getByRole('button', { name: '复制 Surge 链接' });
+	await copySurge.click();
+	await page.locator('[data-copy-url="surge"][data-done]').waitFor();
+	assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `${ORIGIN}/geosite/strict/google`);
+	await page.getByRole('button', { name: '复制 mihomo 链接' }).click();
+	assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `${ORIGIN}/geosite-mrs/google`);
 });
 
 test('phone layouts do not scroll sideways', async (t) => {
 	for (const pathname of ['/', '/google']) {
 		const page = await open(t, pathname, { width: 390, height: 844 });
 		assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390, pathname);
+		// Every index label and copy button stays on one line, the size of its neighbours.
+		const heights = await page.locator('.jump a, .urls .icon').evaluateAll((items) => [...new Set(items.map((item) => item.getBoundingClientRect().height))]);
+		assert.ok(heights.length <= 2, `${pathname}: ${heights}`);
 		await screenshot(page, `${pathname === '/' ? 'home' : 'list'}-phone`);
 	}
 });
