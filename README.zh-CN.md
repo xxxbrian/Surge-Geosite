@@ -1,6 +1,6 @@
 <div align="center">
   <h1>Surge Geosite</h1>
-  <p>把 <code>v2fly/domain-list-community</code> 的 geosite 列表转换为 Surge 规则集，同时提供 sing-box 和 mihomo 格式，上游发布后几分钟内同步。</p>
+  <p>将 <code>v2fly/domain-list-community</code> 的 geosite 列表转换为 Surge、sing-box 和 mihomo 可用的规则集，每分钟检查上游版本并自动同步。</p>
   <p>
     中文 | <a href="./README.md">English</a>
   </p>
@@ -10,22 +10,32 @@
   </p>
 </div>
 
-<p align="center">
-  <img src="./docs/assets/panel-dashboard.png" alt="Surge Geosite 规则集页面" />
-</p>
+## 快速开始
 
-## 使用
+### 找到规则集
 
-每个规则集都有自己的页面 `https://surge.bojin.co/<规则集>`，可以直接复制 Surge、sing-box 和 mihomo 的规则链接。链接格式：
+按名称搜索，或用首字母索引浏览目录。
 
-| 客户端 | 链接 |
+[![规则集目录，展示搜索框、首字母索引和规则数](./docs/assets/panel-directory.png)](https://surge.bojin.co/)
+
+### 复制客户端链接
+
+打开 `https://surge.bojin.co/<规则集>`，可以预览 Surge 规则、查看条目来源，并复制对应客户端的链接。
+
+[![google 规则集详情，展示模式和标签、三种客户端链接及规则预览](./docs/assets/panel-rule-set.png)](https://surge.bojin.co/google)
+
+### 规则集链接格式
+
+| 客户端 | 规则集链接 |
 | --- | --- |
-| Surge | `https://surge.bojin.co/geosite/<规则集>` |
-| Surge，指定模式 | `https://surge.bojin.co/geosite/<模式>/<规则集>` |
+| Surge（默认 `balanced` 模式） | `https://surge.bojin.co/geosite/<规则集>` |
+| Surge（指定模式） | `https://surge.bojin.co/geosite/<模式>/<规则集>` |
 | sing-box（`.srs`） | `https://surge.bojin.co/geosite-srs/<规则集>` |
 | mihomo（`.mrs`） | `https://surge.bojin.co/geosite-mrs/<规则集>` |
 
-在规则集后加 `@<标签>` 只保留带该标签的条目，例如 `apple@cn`。三种格式都支持标签过滤。
+三种格式都支持在规则集名称后加 `@<标签>`。例如，`apple@cn` 只保留 `apple` 中带 `cn` 标签的条目。
+
+在 Surge 的 `[Rule]` 段添加 `RULE-SET` 条目，第三项填入自己配置中的策略名。
 
 ```ini
 [Rule]
@@ -34,43 +44,49 @@ RULE-SET,https://surge.bojin.co/geosite/strict/category-ads-all,REJECT
 RULE-SET,https://surge.bojin.co/geosite/google,PROXY
 ```
 
-### 模式
+其他客户端的配置示例见 [sing-box 教程](https://surge.bojin.co/about#sing-box)和 [mihomo 教程](https://surge.bojin.co/about#mihomo)。
 
-上游的正则规则在 Surge 里没有完全等价的写法，所以 Surge 规则集有三种模式：
+### Surge 转换模式
 
-- `strict`：只保留可以无损转换的正则。
-- `balanced`（默认）：保守转换，宁可少一条规则也不误匹配。
-- `full`：尽量转换所有正则，可能误匹配。
+模式决定如何把上游的正则表达式转换为 Surge 域名规则。
 
-`.srs` 原生支持关键词和正则。mihomo 的域名规则集无法表达这两种规则，`.mrs` 会省略它们，每个规则集页面会显示省略了多少条。
+- `strict` 只转换能用 Surge 规则等价表示的正则。
+- `balanced`（默认）采用保守的近似转换，跳过会生成过宽规则的正则。
+- `full` 尝试转换更多正则，匹配范围可能扩大。
 
-### 元数据 API
+sing-box 的 `.srs` 保留关键词和正则。mihomo 的 `.mrs` 域名规则集会省略这两类条目，有省略时会在规则集页面标出数量。
 
-- `GET /geosite`：`{ [规则集]: 标签[] }`
-- `GET /geosite-meta`：当前上游版本的全部规则集及其标签、规则数
-- `GET /geosite-meta/<规则集>`：单个规则集的说明、包含关系、标签和条目来源
+## 元数据 API
 
-响应带有按内容计算的 `ETag`，上游发布新版本时，没有变化的规则集在重新验证时返回 `304`。机器可读的说明见 [`llms.txt`](https://surge.bojin.co/llms.txt)。
+- `GET /geosite` 返回规则集名称到标签列表的映射。
+- `GET /geosite-meta` 返回当前上游版本的规则集、标签和规则数。
+- `GET /geosite-meta/<规则集>` 返回单个规则集的说明、包含关系、标签和条目来源。
+
+响应带有按内容计算的 `ETag`。用 `If-None-Match` 重新验证时，只要内容未变，即使上游已发布新版本也会返回 `304`。
+机器可读的接口说明见 [`llms.txt`](https://surge.bojin.co/llms.txt)。
 
 ## 开发
 
+使用 Node.js 26 或更高版本，以及 pnpm 11.5.2。
+
 ```bash
 pnpm install
-pnpm check          # 类型检查和单元测试
+pnpm check          # 类型检查和测试
 pnpm build
-pnpm build:real     # 用 CLI 把 ./domain-list-community/data 构建到 ./out
-pnpm worker:dev
-pnpm panel:dev
 ```
 
-部署正式环境（先 API，再网站）：
+在两个终端分别运行 `pnpm worker:dev` 和 `pnpm panel:dev`，启动 API Worker 和网站。
+如果本地已把上游仓库检出到 `./domain-list-community`，可运行 `pnpm build:real`，用 CLI 将其中的 `data/` 构建到 `./out`。
+
+### 部署
+
+先部署 API Worker，再部署网站。
 
 ```bash
 pnpm worker:deploy && pnpm panel:deploy
 ```
 
-可选的 `staging` 环境使用独立的 Worker 和存储，并禁止搜索引擎收录。
-其 Worker 不常驻运行；需要预览环境时，运行
-`pnpm worker:deploy:staging && pnpm panel:deploy:staging` 可重新创建。
+`staging` 环境使用独立的 Worker 和存储，并禁止搜索引擎收录。需要预览时可运行
+`pnpm worker:deploy:staging && pnpm panel:deploy:staging`。
 
-技术架构：[docs/architecture.md](./docs/architecture.md)
+更多实现细节见[架构说明](./docs/architecture.md)。
