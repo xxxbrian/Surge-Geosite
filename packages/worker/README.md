@@ -30,8 +30,8 @@ yields an empty Surge rule set; binary formats answer `404` for it.
   Worker's response cache. Otherwise it only records the check time.
 - `fetch`: resolves the current version (remembered per isolate for 30 seconds), finds the
   artifact in the version's pack index and reads it with one ranged R2 get. If the current pack is
-  unreadable, the previous version answers. Before the first build completes, requests get `503`
-  and start a build in the background.
+  unreadable, the previous version answers. Until the first scheduled build completes, requests
+  get `503` with `Retry-After`; requests never start builds.
 
 Responses are cached by Workers Caching for five minutes; publishing a version purges the cache.
 The `.mrs` encoder compresses with a zstd WebAssembly module bundled from `@tootallnate/zstd-wasm`.

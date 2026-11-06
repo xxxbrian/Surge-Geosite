@@ -68,16 +68,17 @@ beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => undefined);
 });
 
-describe("first request", () => {
-  test("answers 503 and builds the current release in the background", async () => {
+describe("before the first build", () => {
+  test("answers 503 without building on the request path", async () => {
     const app = makeApp();
     const first = await get(app, "/geosite/google");
     expect(first.status).toBe(503);
     expect(first.headers.get("retry-after")).toBe("60");
     expect(first.headers.get("cache-control")).toBe("no-store");
-    await Promise.all(waits);
+    expect(upstreamCalls).toEqual([]);
+    expect(waits).toEqual([]);
 
-    // The isolate remembers the empty state briefly; a fresh isolate sees the new version.
+    await scheduled(app);
     const response = await get(makeApp(), "/geosite/google");
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("DOMAIN-SUFFIX,google.cn\nDOMAIN-SUFFIX,google.com\n");

@@ -14,8 +14,6 @@ import type { CurrentVersions, Versions } from "./versions.js";
 
 export interface ServeDeps {
   versions: Versions;
-  /** Called when no version is published yet, so the host can start a build. */
-  onMissingVersion(): void;
 }
 
 interface ManifestViews {
@@ -33,10 +31,8 @@ export async function serve(route: Route, request: Request, deps: ServeDeps): Pr
 
   const versions = await deps.versions.get();
   const current = versions.current;
-  if (!current) {
-    deps.onMissingVersion();
-    return unavailable("geosite data is being prepared");
-  }
+  // Only the cron builds: a request-triggered build would run in every isolate that sees the 503.
+  if (!current) return unavailable("geosite data is being prepared");
   const headers = { "x-geosite-version": current.tag };
 
   switch (route.kind) {

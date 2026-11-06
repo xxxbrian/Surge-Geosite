@@ -37,7 +37,7 @@ export function createApp(deps: AppDeps) {
     return state;
   }
 
-  /** One refresh at a time per isolate; concurrent callers share it. */
+  /** One refresh at a time per isolate; overlapping scheduled runs share it. */
   function runRefresh(env: Env): Promise<RefreshOutcome> {
     const state = stateOf(env);
     state.refreshing ??= (async () => {
@@ -61,17 +61,14 @@ export function createApp(deps: AppDeps) {
   }
 
   return {
-    async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response("method not allowed\n", { status: 405, headers: { allow: "GET, HEAD" } });
       }
 
       let response: Response;
       try {
-        response = await serve(parseRoute(new URL(request.url).pathname), request, {
-          versions: stateOf(env).versions,
-          onMissingVersion: () => ctx.waitUntil(runRefresh(env).catch(() => undefined))
-        });
+        response = await serve(parseRoute(new URL(request.url).pathname), request, { versions: stateOf(env).versions });
       } catch (error) {
         log("geosite.request_failed", { path: new URL(request.url).pathname, error: describe(error) });
         response = unavailable("geosite temporarily unavailable");

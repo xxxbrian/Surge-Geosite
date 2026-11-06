@@ -80,7 +80,8 @@ A version is never modified after it is written.
 - ETags are content hashes, so a list that did not change between releases keeps its ETag and
   clients revalidating with `If-None-Match` get `304`.
 - If the current version's pack cannot be read, the previous version answers.
-- Before the first build completes, requests get `503` with `Retry-After` and start a build.
+- Only the cron builds. Until the first build of a new deployment completes (at most a minute),
+  requests get `503` with `Retry-After`.
 
 ## API
 
