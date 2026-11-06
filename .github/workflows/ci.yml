@@ -16,13 +16,14 @@ jobs:
           node-version-file: .node-version
       - run: npm install --global pnpm@11.5.2
       - run: pnpm install --frozen-lockfile
-      # Run before normal builds so a missing core/dist cannot be hidden by them.
+      # Run before normal builds so missing workspace dist files cannot be hidden by them.
       - run: pnpm --filter @surge-geosite/worker exec wrangler deploy --dry-run
       - run: pnpm --filter @surge-geosite/worker cf:types:check
+      - run: pnpm --filter @surge-geosite/panel cf:types:check
       - run: pnpm check
       - run: pnpm build
-      - run: node packages/worker/test/r2-runtime.mjs
-      - run: node packages/worker/test/worker-runtime.mjs
+      - run: pnpm --filter @surge-geosite/worker test:runtime
       - run: pnpm --filter @surge-geosite/panel exec playwright install --with-deps chromium
       - run: pnpm --filter @surge-geosite/panel test:browser
       - run: pnpm --filter @surge-geosite/panel exec wrangler deploy --dry-run
+      - run: pnpm --filter @surge-geosite/panel exec wrangler deploy --dry-run --env staging
