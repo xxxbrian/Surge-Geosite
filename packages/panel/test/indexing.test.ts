@@ -27,7 +27,7 @@ const manifest: Manifest = {
 const listPage: ListPageData = {
 	detail: {
 		name: 'google', description: null, tag: manifest.tag, tags: [], rules: counts,
-		filters: {}, sources: [{ name: 'google', entries: 1 }], mrsDropped: 0
+		filters: {}, sources: [{ name: 'google', entries: 1 }], sourcesTotal: 1, mrsDropped: 0
 	},
 	mode: 'balanced',
 	filter: null,
@@ -104,6 +104,16 @@ describe.each([
 		expect(response.headers.get('x-robots-tag')).toBe(noindex ? 'noindex' : null);
 		expect(response.headers.get('cache-control')).toBe('public, max-age=60, s-maxage=300, stale-while-revalidate=60');
 		expect(env.GEOSITE_API.fetch).toHaveBeenCalled();
+	});
+
+	test.each(['/zh', '/en', '/zh/', '/en/'])('permanently redirects legacy language URL %s to the shared home', async (path) => {
+		const { event } = requestEvent(`${path}?q=google`);
+		const resolve = vi.fn();
+		const response = await handle({ event, resolve });
+		expect(response.status).toBe(308);
+		expect(response.headers.get('location')).toBe('/?q=google');
+		expect(response.headers.get('x-robots-tag')).toBe(noindex ? 'noindex' : null);
+		expect(resolve).not.toHaveBeenCalled();
 	});
 
 	test('serves the deployment robots policy and production sitemap URL', async () => {

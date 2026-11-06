@@ -6,6 +6,7 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 
+import { makeArchive } from '../../store/dist/testing.js';
 import { ORIGIN, startStack } from './stack.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
@@ -66,6 +67,15 @@ test('home lists every rule set as a crawlable link', async () => {
 	assert.match(body, /在 GitHub 上开源/);
 	assert.match(body, /<a class="guide" href="\/about">使用教程<\/a>/);
 	assert.doesNotMatch(body, /github\.com\/v2fly/);
+});
+
+test('legacy language URLs permanently redirect to the shared homepage', async () => {
+	for (const path of ['/zh', '/en', '/zh/', '/en/']) {
+		const { response } = await html(`${path}?q=google`, { redirect: 'manual' });
+		assert.equal(response.status, 308);
+		assert.equal(response.headers.get('location'), '/?q=google');
+		assert.equal(response.headers.get('x-robots-tag'), null);
+	}
 });
 
 test('rule set pages describe the list and default to balanced', async () => {
@@ -381,6 +391,39 @@ test('search, rule links and preference forms work without JavaScript', async (t
 	await page.waitForLoadState('networkidle');
 	assert.equal(await page.locator('html').getAttribute('lang'), 'en');
 	assert.match(await page.title(), /netflix · Surge rule set/);
+});
+
+test('source origins expand on demand, preserve selections and work without JavaScript', async (t) => {
+	const sources = Object.fromEntries(Array.from({ length: 14 }, (_, index) => [`source${index}`, `source${index}.example\n`]));
+	const archive = await makeArchive({ ...sources, large: [
+		...Object.keys(sources).map((name) => `include:${name}`),
+		'large.example @cn'
+	].join('\n') });
+	const sourceStack = await startStack({ archive });
+	t.after(() => sourceStack.stop());
+	for (const javaScriptEnabled of [true, false]) {
+		const page = await browser.newPage({ javaScriptEnabled, viewport: { width: 390, height: 844 } });
+		t.after(() => page.close());
+		await page.goto(new URL('/large?mode=strict&tag=cn', sourceStack.url).href);
+		await page.waitForLoadState('networkidle');
+		assert.equal(await page.locator('[data-sources] li').count(), 12);
+		assert.equal(await page.locator('[data-sources-summary]').textContent(), '显示前 12 个，共 15 个');
+		await page.locator('[data-sources-toggle]').click();
+		await page.locator('[data-sources-toggle][aria-expanded="true"]').waitFor();
+		assert.equal(await page.locator('[data-sources] li').count(), 15);
+		assert.equal(new URL(page.url()).search, '?mode=strict&tag=cn&sources=all');
+		assert.equal(await page.locator('[data-rule-count]').textContent(), '1');
+		assert.equal(await page.locator('[data-preview]').textContent(), 'DOMAIN-SUFFIX,large.example');
+		assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), `${ORIGIN}/large`);
+		await page.locator('[data-mode-link="full"]').click();
+		await page.locator('[data-mode-link="full"][aria-current="true"]').waitFor();
+		assert.equal(new URL(page.url()).search, '?mode=full&tag=cn&sources=all');
+		await page.locator('[data-sources-toggle]').click();
+		await page.locator('[data-sources-toggle][aria-expanded="false"]').waitFor();
+		assert.equal(await page.locator('[data-sources] li').count(), 12);
+		assert.equal(new URL(page.url()).search, '?mode=full&tag=cn');
+		assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+	}
 });
 
 test('short list pages keep the column divider to the bottom', async (t) => {

@@ -10,8 +10,12 @@ The website at `surge.bojin.co`, built with SvelteKit 3 on Cloudflare Workers.
   data license.
 - `/<list>`: one page per list: description, mode and tag switches, copyable Surge, sing-box and
   mihomo URLs, a preview of the first 200 rules, rule origins and inclusions.
-  `?mode=` and `?tag=` select what the page shows; the canonical URL is always `/<list>`.
+  `?mode=` and `?tag=` select what the page shows. Origins show their total and the first 12
+  by default; `?sources=all` expands the complete list on demand and can be collapsed again.
+  These links retain mode and tag selections and work without JavaScript. The canonical URL
+  is always `/<list>`. Direct origins are shown even when there is only one.
 - `/sitemap.xml`, `/robots.txt`, `/llms.txt`.
+- Legacy `/zh` and `/en` URLs permanently redirect to `/`, retaining query parameters.
 
 Pages use SvelteKit's default server rendering and client hydration. The initial HTML contains the
 full directory, rule previews and metadata. Svelte components handle live search and copying;
@@ -31,7 +35,8 @@ data on tap.
 
 Pages read the API worker through the `GEOSITE_API` service binding: `/geosite-meta` for the
 manifest (revalidated with its ETag), and `/geosite-meta/page/<mode>/<list[@tag]>` for a list page.
-The page response contains only the displayed metadata, the first 12 sources, related lists and
+The page response contains only the displayed metadata, the source total and first 12 sources
+(or all sources when explicitly requested), related lists and
 a preview read from the first 200 rules' byte range. All of it belongs to one published version.
 In production the API worker's route owns `/geosite*`; during development the panel forwards those
 paths to the binding.
