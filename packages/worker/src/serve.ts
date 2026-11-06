@@ -89,7 +89,7 @@ async function servePage(request: Request, versions: CurrentVersions, route: Ext
   for (const reader of [versions.current, versions.previous]) {
     if (!reader) continue;
     try {
-      const data = await readPage(reader, route);
+      const data = await readPage(reader, route, new URL(request.url).searchParams.get("sources") === "all");
       if (!data) return text(404, `list not found: ${route.name}`);
       const json = JSON.stringify(data);
       return conditional(request, `"${await contentHash(new TextEncoder().encode(json))}"`, {
@@ -103,7 +103,7 @@ async function servePage(request: Request, versions: CurrentVersions, route: Ext
   throw new VersionMissingError(versions.current!.tag, "page");
 }
 
-async function readPage(reader: VersionReader, route: Extract<Route, { kind: "page" }>): Promise<ListPageData | null> {
+async function readPage(reader: VersionReader, route: Extract<Route, { kind: "page" }>, allSources: boolean): Promise<ListPageData | null> {
   const [detail, view] = await Promise.all([reader.detail(route.name), manifestViews(reader)]);
   if (!detail) {
     if (view.names.has(route.name)) throw new VersionMissingError(reader.tag, "lists");
@@ -125,7 +125,8 @@ async function readPage(reader: VersionReader, route: Extract<Route, { kind: "pa
       tags: detail.tags,
       rules: detail.rules,
       filters: detail.filters,
-      sources: detail.sources.slice(0, 12),
+      sources: allSources ? detail.sources : detail.sources.slice(0, 12),
+      sourcesTotal: detail.sources.length,
       mrsDropped: detail.formats.mrs?.dropped ?? 0
     },
     mode: route.mode,

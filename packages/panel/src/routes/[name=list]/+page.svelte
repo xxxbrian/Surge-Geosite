@@ -15,10 +15,11 @@
 	const maxSource = $derived(detail.sources[0]?.entries ?? 1);
 	const loading = $derived(navigating.to?.url.pathname === page.url.pathname);
 
-	function href(mode: Mode, tag: string | null): string {
+	function href(mode: Mode, tag: string | null, allSources = data.allSources): string {
 		const query = new URLSearchParams();
 		if (mode !== 'balanced') query.set('mode', mode);
 		if (tag) query.set('tag', tag);
+		if (allSources) query.set('sources', 'all');
 		const search = query.toString();
 		return search ? `?${search}` : `/${detail.name}`;
 	}
@@ -88,10 +89,11 @@
 	</div>
 
 	<aside class="side">
-		{#if detail.sources.length > 1}
-			<section class="sec">
+		{#if detail.sourcesTotal > 0}
+			<section class="sec" id="sources">
 				<h2><span>{t(lang, 'sources')}</span></h2>
-				<ul class="bars">
+				<p class="hint" data-sources-summary>{t(lang, detail.sources.length < detail.sourcesTotal ? 'sourcesShown' : 'sourcesAll', { n: detail.sources.length, total: detail.sourcesTotal })}</p>
+				<ul class="bars" data-sources>
 					{#each detail.sources as source (source.name)}
 						<li>
 							<a href="/{source.name}">{source.name}</a>
@@ -100,6 +102,9 @@
 						</li>
 					{/each}
 				</ul>
+				{#if detail.sourcesTotal > 12}
+					<p class="more-row"><a class="more" href={`${href(data.mode, data.tag, !data.allSources)}#sources`} data-sources-toggle aria-expanded={data.allSources}>{t(lang, data.allSources ? 'sourcesCollapse' : 'sourcesExpand')}</a></p>
+				{/if}
 			</section>
 		{/if}
 		{#each [{ key: 'includes', items: data.includes }, { key: 'includedBy', items: data.includedBy }] as block (block.key)}

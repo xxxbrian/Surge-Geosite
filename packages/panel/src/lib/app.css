@@ -141,7 +141,7 @@ code, pre, input, button { font-family: var(--mono); }
 .icon[data-done] .done { display: block; color: var(--fg); }
 .hint { margin: 0; font: 12px var(--mono); color: var(--muted); }
 .more, .crumb a { text-underline-offset: 2px; }
-.sec { display: grid; gap: 8px; min-width: 0; }
+.sec { display: grid; gap: 8px; min-width: 0; scroll-margin-top: 70px; }
 .sec h2 { display: flex; justify-content: space-between; gap: 8px; }
 pre { margin: 0; max-height: 34rem; overflow: auto; padding: 10px 12px; border: 1px solid var(--line); background: var(--fill); font-size: 12px; line-height: 1.6; }
 pre[aria-busy='true'] { opacity: 0.5; }
@@ -182,7 +182,7 @@ pre[aria-busy='true'] { opacity: 0.5; }
 	.cols { columns: 2; column-gap: 16px; }
 	.cols a { padding: 5px 0; font-size: 13px; }
 	.name { font-size: 24px; }
-	.about section { scroll-margin-top: 122px; }
+	.about section, .sec { scroll-margin-top: 122px; }
 	.controls, .control { display: grid; gap: 6px; }
 	.control .seg { display: grid; grid-template-columns: repeat(3, 1fr); }
 	.control .seg > * { height: 38px; justify-content: center; }

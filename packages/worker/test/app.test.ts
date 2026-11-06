@@ -252,13 +252,20 @@ describe("serving", () => {
       expect(page.preview).toEqual({ lines: lines.slice(0, PREVIEW_LINES), total: lines.length });
       expect(page.mode).toBe(mode);
       expect(page.detail.sources).toHaveLength(12);
-      expect(Object.keys(page.detail).sort()).toEqual(["description", "filters", "mrsDropped", "name", "rules", "sources", "tag", "tags"]);
+      expect(page.detail.sourcesTotal).toBe(15);
+      expect(Object.keys(page.detail).sort()).toEqual(["description", "filters", "mrsDropped", "name", "rules", "sources", "sourcesTotal", "tag", "tags"]);
       expect(page.includes).toHaveLength(14);
       expect(page.includes).toContainEqual({ name: "source0", rules: 1 });
       const ranges = reads.mock.calls.filter(([key]) => key.endsWith("/surge.pack"));
       expect(ranges).toHaveLength(1);
       expect(ranges[0]![1]?.length).toBe(new TextEncoder().encode(prefix).length);
       expect(ranges[0]![1]!.length).toBeLessThan(new TextEncoder().encode(full).length);
+      const expanded = await get(app, `/geosite-meta/page/${mode}/large?sources=all`, { headers: { "if-none-match": response.headers.get("etag")! } });
+      expect(expanded.status).toBe(200);
+      const all = await expanded.json() as ListPageData;
+      expect(all.detail.sources).toHaveLength(15);
+      expect(all.detail.sourcesTotal).toBe(15);
+      expect(all.preview).toEqual(page.preview);
     }
     const filtered = await (await get(app, "/geosite-meta/page/strict/large@cn")).json() as ListPageData;
     expect(filtered.filter).toBe("cn");

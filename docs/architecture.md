@@ -97,7 +97,7 @@ Scheduled refresh rebuilds missing versions or older artifact schemas.
 | `GET /geosite-mrs/<list[@tag]>` | mihomo domain rule set; keywords and regexes are left out |
 | `GET /geosite-meta` | Manifest of the current version |
 | `GET /geosite-meta/<list>` | List detail: description, inclusions, tags, entry origins, per-format counts |
-| `GET /geosite-meta/page/<mode>/<list[@tag]>` | Selected metadata, first 12 sources, related lists and first 200 rules from one version |
+| `GET /geosite-meta/page/<mode>/<list[@tag]>` | Selected metadata, source total and first 12 sources (`?sources=all` expands them), related lists and first 200 rules from one version |
 
 Every API response carries `x-robots-tag: noindex` and `x-geosite-version`.
 

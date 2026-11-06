@@ -38,6 +38,7 @@ export interface RelatedList {
 
 export type ListPageDetail = Pick<ListDetail, "name" | "description" | "tag" | "tags" | "rules" | "filters"> & {
   sources: ListDetail["sources"];
+  sourcesTotal: number;
   mrsDropped: number;
 };
 

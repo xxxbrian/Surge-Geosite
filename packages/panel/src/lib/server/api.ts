@@ -47,8 +47,8 @@ export async function getManifest(): Promise<{ manifest: Manifest; checkedAt: st
 	return next;
 }
 
-export async function getListPage(mode: Mode, name: string, tag: string | null): Promise<ListPageData | null> {
-	const response = await callApi(`/geosite-meta/page/${mode}/${encodeURIComponent(listId(name, tag))}`);
+export async function getListPage(mode: Mode, name: string, tag: string | null, allSources = false): Promise<ListPageData | null> {
+	const response = await callApi(`/geosite-meta/page/${mode}/${encodeURIComponent(listId(name, tag))}${allSources ? '?sources=all' : ''}`);
 	if (response.status === 404) return null;
 	if (!response.ok) throw new ApiUnavailableError(response.status);
 	return (await response.json()) as ListPageData;

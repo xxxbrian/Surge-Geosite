@@ -13,12 +13,14 @@ export const load: PageServerLoad = async ({ locals, params, url, setHeaders }) 
 	const mode = isMode(requestedMode) ? requestedMode : DEFAULT_MODE;
 	const requestedTag = url.searchParams.get('tag');
 	const tag = requestedTag && /^[a-z0-9!-]+$/.test(requestedTag) ? requestedTag : null;
-	const result = await orUnavailable(getListPage(mode, params.name, tag));
+	const allSources = url.searchParams.get('sources') === 'all';
+	const result = await orUnavailable(getListPage(mode, params.name, tag, allSources));
 	if (!result) error(404, `list not found: ${params.name}`);
 	setHeaders(PAGE_HEADERS);
 	return {
 		meta: listMeta(locals.lang, site().origin, result),
 		detail: result.detail,
+		allSources,
 		mode: result.mode,
 		tag: result.filter,
 		preview: result.preview,

@@ -40,6 +40,8 @@ test('loads page data with one request and encodes the tag selector', async () =
 	};
 	expect(await getListPage('strict', 'google', 'cn')).toEqual(page);
 	expect(calls).toEqual(['https://geosite.internal/geosite-meta/page/strict/google%40cn']);
+	expect(await getListPage('strict', 'google', 'cn', true)).toEqual(page);
+	expect(calls[1]).toBe('https://geosite.internal/geosite-meta/page/strict/google%40cn?sources=all');
 	env.GEOSITE_API.fetch = async () => new Response(null, { status: 404 });
 	expect(await getListPage('balanced', 'missing', null)).toBeNull();
 	env.GEOSITE_API.fetch = async () => new Response(null, { status: 503 });
