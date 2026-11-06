@@ -43,7 +43,7 @@ async function screenshot(page, name) {
 	await page.screenshot({ path: path.join(process.env.SCREENSHOT_DIR, `${name}.png`), fullPage: true });
 }
 
-test('home lists every dataset as a crawlable link', async () => {
+test('home lists every rule set as a crawlable link', async () => {
 	const { response, body } = await html('/');
 	assert.equal(response.status, 200);
 	assert.equal(response.headers.get('vary'), 'cookie');
@@ -58,9 +58,13 @@ test('home lists every dataset as a crawlable link', async () => {
 	// Server-rendered only: the page script and structured data are the only scripts.
 	const scripts = [...body.matchAll(/<script[^>]*>/g)].map((match) => match[0]);
 	assert.deepEqual(scripts.sort(), ['<script src="/enhance.js" defer>', '<script type="application/ld+json">']);
+	// The footer credits Cloudflare and the project, not the upstream repository.
+	assert.match(body, /运行于 <span class="vendor">.*Cloudflare<\/span>/);
+	assert.match(body, /在 GitHub 上开源/);
+	assert.doesNotMatch(body, /github\.com\/v2fly/);
 });
 
-test('dataset pages describe the list and default to balanced', async () => {
+test('rule set pages describe the list and default to balanced', async () => {
 	const { response, body } = await html('/google');
 	assert.equal(response.status, 200);
 	assert.match(body, /<title>google · Surge 规则集 \| Surge Geosite<\/title>/);
@@ -92,7 +96,7 @@ test('a search query hides other lists without removing them', async () => {
 	assert.match(body, /<li data-name="google">/);
 	assert.match(body, /<li data-name="netflix" hidden="">/);
 	const none = await html('/?q=zzz');
-	assert.match(none.body, /没有名称包含“zzz”的数据集/);
+	assert.match(none.body, /没有名称包含“zzz”的规则集/);
 });
 
 test('the language switch stores a cookie and keeps the URL', async () => {
@@ -119,6 +123,56 @@ test('the language switch stores a cookie and keeps the URL', async () => {
 		redirect: 'manual'
 	});
 	assert.equal(offsite.headers.get('location'), '/');
+});
+
+test('the theme switch stores a cookie and renders it on the server', async () => {
+	const response = await stack.fetch('/settings/theme', {
+		method: 'POST',
+		body: new URLSearchParams({ theme: 'dark', back: '/google' }),
+		headers: { 'content-type': 'application/x-www-form-urlencoded', origin: ORIGIN },
+		redirect: 'manual'
+	});
+	assert.equal(response.status, 303);
+	assert.equal(response.headers.get('location'), '/google');
+	const cookie = response.headers.get('set-cookie');
+	assert.match(cookie, /^theme=dark;/);
+	// The page script writes the same cookie when it switches in place.
+	assert.doesNotMatch(cookie, /httponly/i);
+
+	const dark = await html('/google', { headers: { cookie: 'theme=dark' } });
+	assert.match(dark.body, /<html lang="zh-CN" data-theme="dark">/);
+	const light = await html('/', { headers: { cookie: 'theme=light' } });
+	assert.match(light.body, /<html lang="zh-CN" data-theme="light">/);
+});
+
+test('the theme toggle switches the palette in place and persists the choice', async (t) => {
+	const page = await open(t, '/');
+	await page.emulateMedia({ colorScheme: 'light' });
+	const html = page.locator('html');
+	const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+	assert.equal(await html.getAttribute('data-theme'), null);
+	assert.equal(await background(), 'rgb(255, 255, 255)');
+
+	// A marker that a full navigation would erase proves the switch happened in place.
+	await page.evaluate(() => {
+		window.__themeTest = true;
+	});
+	await page.getByRole('button', { name: '切换到深色模式' }).click();
+	assert.equal(await page.evaluate(() => window.__themeTest), true);
+	assert.equal(await html.getAttribute('data-theme'), 'dark');
+	assert.equal(await background(), 'rgb(15, 15, 14)');
+	assert.match(await page.evaluate(() => document.cookie), /(?:^|; )theme=dark(?:;|$)/);
+
+	await page.reload();
+	assert.equal(await html.getAttribute('data-theme'), 'dark');
+	assert.equal(await background(), 'rgb(15, 15, 14)');
+
+	await page.getByRole('button', { name: '切换到浅色模式' }).click();
+	assert.equal(await html.getAttribute('data-theme'), 'light');
+	assert.equal(await background(), 'rgb(255, 255, 255)');
+
+	await page.reload();
+	assert.equal(await html.getAttribute('data-theme'), 'light');
 });
 
 test('robots.txt and the sitemap point at every page', async () => {

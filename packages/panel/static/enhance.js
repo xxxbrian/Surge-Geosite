@@ -26,6 +26,22 @@
 		button.doneTimer = setTimeout(() => delete button.dataset.done, 1200);
 	});
 
+	// The theme form works without script; with it, the palette switches in place and the
+	// cookie the server would have set is written directly.
+	const themeForm = document.querySelector('[data-theme-form]');
+	const themeButton = themeForm?.querySelector('button[name="theme"]');
+	if (themeForm && themeButton) {
+		themeForm.addEventListener('submit', (event) => {
+			event.preventDefault();
+			const current =
+				document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+			const theme = current === 'dark' ? 'light' : 'dark';
+			document.documentElement.dataset.theme = theme;
+			themeButton.value = theme === 'dark' ? 'light' : 'dark';
+			document.cookie = `theme=${theme}; path=/; max-age=31536000; samesite=lax`;
+		});
+	}
+
 	if (search && directory) {
 		const items = [...directory.querySelectorAll('[data-name]')];
 		const groups = [...directory.querySelectorAll('[data-group]')];

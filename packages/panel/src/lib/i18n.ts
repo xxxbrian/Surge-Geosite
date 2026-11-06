@@ -1,21 +1,23 @@
 export type Lang = 'zh' | 'en';
 
 const zh = {
-	search: '搜索数据集，例如 google',
-	searchLabel: '搜索数据集',
+	search: '搜索规则集，例如 google',
+	searchLabel: '搜索规则集',
 	ipCheck: 'IP 分流检测',
 	language: '语言',
+	themeToDark: '切换到深色模式',
+	themeToLight: '切换到浅色模式',
 	tagline: '把 v2fly geosite 转成 Surge 规则集，同时提供 sing-box 和 mihomo 格式。',
-	listsCount: '{n} 个数据集',
+	listsCount: '{n} 个规则集',
 	rulesCount: '{n} 条规则',
 	tagsCount: '{n} 个标签',
 	includesCount: '{n} 个子列表',
 	upstream: '上游 {v}',
 	usageLabel: '规则链接',
-	usageList: '数据集',
-	usageHint: '加 @标签 只保留带该标签的条目，sing-box 和 mihomo 链接见各数据集页面',
+	usageList: '规则集',
+	usageHint: '加 @标签 只保留带该标签的条目，sing-box 和 mihomo 链接见各规则集页面',
 	indexNav: '按首字母跳转',
-	noMatch: '没有名称包含“{q}”的数据集。',
+	noMatch: '没有名称包含“{q}”的规则集。',
 	showAll: '显示全部',
 	mode: '模式',
 	tag: '标签',
@@ -33,10 +35,11 @@ const zh = {
 	sources: '规则来源',
 	includes: '包含',
 	includedBy: '被这些列表包含',
-	dataFrom: '数据来自',
+	poweredBy: '运行于',
+	openSource: '在 GitHub 上开源',
 	notFound: '没有找到这个页面。',
 	unavailable: '数据正在准备，请稍后刷新。',
-	backHome: '返回全部数据集'
+	backHome: '返回全部规则集'
 };
 
 const en: typeof zh = {
@@ -44,6 +47,8 @@ const en: typeof zh = {
 	searchLabel: 'Search lists',
 	ipCheck: 'IP routing check',
 	language: 'Language',
+	themeToDark: 'Switch to dark mode',
+	themeToLight: 'Switch to light mode',
 	tagline: 'v2fly geosite lists as Surge rule sets, plus sing-box and mihomo formats.',
 	listsCount: '{n} lists',
 	rulesCount: '{n} rules',
@@ -72,7 +77,8 @@ const en: typeof zh = {
 	sources: 'Rule origins',
 	includes: 'Includes',
 	includedBy: 'Included by',
-	dataFrom: 'Data from',
+	poweredBy: 'Powered by',
+	openSource: 'Open source on GitHub',
 	notFound: 'This page does not exist.',
 	unavailable: 'The data is being prepared. Refresh in a minute.',
 	backHome: 'All lists'

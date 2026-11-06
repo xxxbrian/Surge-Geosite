@@ -15,7 +15,7 @@ export function homeMeta(lang: Lang, origin: string, manifest: Manifest): PageMe
 		title: lang === 'zh' ? 'Surge Geosite：v2fly geosite 转 Surge 规则集' : 'Surge Geosite: v2fly geosite lists as Surge rule sets',
 		description:
 			lang === 'zh'
-				? `把 v2fly/domain-list-community 的 ${lists} 个 geosite 数据集转换为 Surge 规则集，并提供 sing-box 和 mihomo 格式。跟随上游实时更新，支持 @cn 等标签过滤和 strict、balanced、full 三种模式。`
+				? `把 v2fly/domain-list-community 的 geosite 规则转换为 Surge 规则集，并提供 sing-box 和 mihomo 格式。共 ${lists} 个规则集，跟随上游实时更新，支持 @cn 等标签过滤和 strict、balanced、full 三种模式。`
 				: `${lists} v2fly/domain-list-community geosite lists as Surge rule sets, plus sing-box and mihomo formats. Follows upstream releases within minutes, with tag filters such as @cn and strict, balanced and full modes.`,
 		canonical: `${origin}/`,
 		jsonLd: {

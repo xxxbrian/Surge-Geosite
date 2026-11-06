@@ -16,7 +16,9 @@ Pages render on the server only (`csr = false`); no framework code ships to the 
 those also works without it through plain links and forms.
 
 The interface language comes from the `lang` cookie (`zh` by default, `en`), set by the switch in
-the header through `POST /settings/lang`. URLs never carry a language.
+the header through `POST /settings/lang`. The theme comes from the `theme` cookie (`light` or
+`dark`; the system preference otherwise), set by the header toggle through `POST /settings/theme`
+or in place by the page script. URLs carry neither.
 
 ## Data
 
