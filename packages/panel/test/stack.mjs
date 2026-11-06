@@ -51,7 +51,11 @@ async function bundle(cwd, outdir) {
 	return { mainModule, modulesRoot: outdir, modules };
 }
 
-export async function startStack({ noindex = false } = {}) {
+/**
+ * @param {{ noindex?: boolean, origin?: string, archive?: Uint8Array }} options
+ *   `archive` replaces the fixture lists with a real upstream source archive.
+ */
+export async function startStack({ noindex = false, origin = ORIGIN, archive } = {}) {
 	const output = await mkdtemp(path.join(tmpdir(), 'geosite-panel-stack-'));
 	const [api, panel] = await Promise.all([bundle(workerDir, path.join(output, 'api')), bundle(panelDir, path.join(output, 'panel'))]);
 
@@ -67,7 +71,7 @@ export async function startStack({ noindex = false } = {}) {
 					env: {
 						ASSETS: { type: 'assets' },
 						GEOSITE_API: { type: 'worker', worker: 'surge-geosite' },
-						SITE_ORIGIN: { type: 'text', value: ORIGIN },
+						SITE_ORIGIN: { type: 'text', value: origin },
 						NOINDEX: { type: 'text', value: noindex ? '1' : '' }
 					}
 				}
@@ -92,7 +96,7 @@ export async function startStack({ noindex = false } = {}) {
 							if (url.pathname === '/releases/latest') {
 								return new MiniflareResponse(null, { status: 302, headers: { location: `https://upstream.test/releases/tag/${TAG}` } });
 							}
-							if (url.pathname === `/archive/${TAG}.tar.gz`) return new MiniflareResponse(await makeArchive(LISTS));
+							if (url.pathname === `/archive/${TAG}.tar.gz`) return new MiniflareResponse(archive ?? (await makeArchive(LISTS)));
 							return new MiniflareResponse('unexpected upstream request', { status: 500 });
 						}
 					}
@@ -107,7 +111,7 @@ export async function startStack({ noindex = false } = {}) {
 
 	return {
 		url: await runtime.ready,
-		fetch: (pathname, init) => runtime.dispatchFetch(new URL(pathname, ORIGIN), init),
+		fetch: (pathname, init) => runtime.dispatchFetch(new URL(pathname, origin), init),
 		async stop() {
 			await runtime.dispose();
 			await rm(output, { recursive: true, force: true });
