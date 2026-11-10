@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { viewPath } from '#lib/geosite.ts';
 	import { t, type Lang } from '#lib/i18n.ts';
 
 	let { lang }: { lang: Lang } = $props();
@@ -24,7 +25,7 @@
 			const first = group.items.find((list) => list.name.includes(value));
 			if (!first) continue;
 			event.preventDefault();
-			void goto(`/${first.name}`);
+			void goto(viewPath(first.name));
 			return;
 		}
 	}

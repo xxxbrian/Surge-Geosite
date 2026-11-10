@@ -9,7 +9,9 @@ import { handle } from '../src/hooks.server.ts';
 import { resetApiCache, site } from '../src/lib/server/api.ts';
 import { load as homeLoad } from '../src/routes/+page.server.ts';
 import { load as aboutLoad } from '../src/routes/about/+page.server.ts';
-import { load as listLoad } from '../src/routes/[name=list]/+page.server.ts';
+import { load as legacyListLoad } from '../src/routes/[name=list]/+page.server.ts';
+import { load as viewIndexLoad } from '../src/routes/view/+page.server.ts';
+import { load as listLoad } from '../src/routes/view/[name=list]/+page.server.ts';
 import { GET as proxyGet, HEAD as proxyHead } from '../src/routes/[api=api]/[...rest]/+server.ts';
 import { GET as robotsGet } from '../src/routes/robots.txt/+server.ts';
 import { GET as sitemapGet } from '../src/routes/sitemap.xml/+server.ts';
@@ -37,7 +39,7 @@ const listPage: ListPageData = {
 };
 
 // Only the fields used by these hooks, loaders, and handlers are needed here.
-function requestEvent(path: string, method = 'GET') {
+function requestEvent(path: string, method = 'GET', name = 'google') {
 	const url = new URL(path, 'https://untrusted-request.test');
 	const headers = new Headers();
 	const event = {
@@ -45,7 +47,7 @@ function requestEvent(path: string, method = 'GET') {
 		request: new Request(url, { method }),
 		cookies: { get: () => undefined },
 		locals: { lang: 'en', theme: null },
-		params: { name: 'google' },
+		params: { name },
 		setHeaders(values: Record<string, string>) {
 			for (const [name, value] of Object.entries(values)) headers.set(name, value);
 		}
@@ -88,7 +90,7 @@ describe.each([
 	test.each([
 		{ path: '/?q=google', canonical: '/', load: homeLoad },
 		{ path: '/about', canonical: '/about', load: aboutLoad },
-		{ path: '/google?mode=balanced&tag=cn', canonical: '/google', load: listLoad }
+		{ path: '/view/google?mode=balanced&tag=cn', canonical: '/view/google', load: listLoad }
 	])('applies indexing to a successful page at $path without leaking API headers', async ({ path, canonical, load }) => {
 		const { event, headers } = requestEvent(path);
 		const response = await handle({
@@ -104,6 +106,24 @@ describe.each([
 		expect(response.headers.get('x-robots-tag')).toBe(noindex ? 'noindex' : null);
 		expect(response.headers.get('cache-control')).toBe('public, max-age=60, s-maxage=300, stale-while-revalidate=60');
 		expect(env.GEOSITE_API.fetch).toHaveBeenCalled();
+	});
+
+	test('permanently redirects legacy list URLs to /view/{name} and 404s unknown names', async () => {
+		const { event } = requestEvent('/google?mode=strict&tag=cn', 'GET', 'google');
+		await expect(legacyListLoad(event as Parameters<typeof legacyListLoad>[0])).rejects.toMatchObject({
+			status: 308,
+			location: '/view/google?mode=strict&tag=cn'
+		});
+
+		const missing = requestEvent('/unknown-list', 'GET', 'unknown-list');
+		await expect(legacyListLoad(missing.event as Parameters<typeof legacyListLoad>[0])).rejects.toMatchObject({
+			status: 404
+		});
+
+		const viewRoot = requestEvent('/view');
+		expect(() => viewIndexLoad(viewRoot.event as Parameters<typeof viewIndexLoad>[0])).toThrowError(
+			expect.objectContaining({ status: 308, location: '/' })
+		);
 	});
 
 	test.each(['/zh', '/en', '/zh/', '/en/'])('permanently redirects legacy language URL %s to the shared home', async (path) => {
@@ -135,7 +155,7 @@ describe.each([
 		expect(response.headers.get('x-robots-tag')).toBe(noindex ? 'noindex' : null);
 		const body = await response.text();
 		expect([...body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])).toEqual([
-			`${origin}/`, `${origin}/about`, `${origin}/apple`, `${origin}/google`
+			`${origin}/`, `${origin}/about`, `${origin}/view/apple`, `${origin}/view/google`
 		]);
 		expect(body).not.toContain('untrusted-request.test');
 	});

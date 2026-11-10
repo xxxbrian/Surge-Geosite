@@ -1,5 +1,6 @@
 import type { ListPageData, Manifest } from '@surge-geosite/store';
 
+import { viewPath } from '#lib/geosite.ts';
 import { formatNumber, type Lang } from '#lib/i18n.ts';
 
 export interface PageMeta {
@@ -48,16 +49,17 @@ export function listMeta(lang: Lang, origin: string, { detail, includes: related
 				(tags.length ? `, filterable by ${tags.join(', ')}` : '') +
 				(includes.length ? `, including ${shown.join(', ')}${includes.length > 3 ? ` and ${includes.length - 3} more lists` : ''}` : '') +
 				'. Also as sing-box and mihomo rule sets, following v2fly/domain-list-community in real time.';
+	const url = `${origin}${viewPath(detail.name)}`;
 	return {
 		title: `${detail.name} · ${lang === 'zh' ? 'Surge 规则集' : 'Surge rule set'} | Surge Geosite`,
 		description,
-		canonical: `${origin}/${detail.name}`,
+		canonical: url,
 		jsonLd: {
 			'@context': 'https://schema.org',
 			'@type': 'BreadcrumbList',
 			itemListElement: [
 				{ '@type': 'ListItem', position: 1, name: 'Surge Geosite', item: `${origin}/` },
-				{ '@type': 'ListItem', position: 2, name: detail.name, item: `${origin}/${detail.name}` }
+				{ '@type': 'ListItem', position: 2, name: detail.name, item: url }
 			]
 		}
 	};

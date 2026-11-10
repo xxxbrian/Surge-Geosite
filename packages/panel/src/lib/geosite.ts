@@ -27,6 +27,11 @@ export const CLIENTS: ReadonlyArray<{ key: Client; label: string }> = [
 	{ key: 'mrs', label: 'mihomo' }
 ];
 
+/** Canonical page path for a rule list. */
+export function viewPath(name: string): string {
+	return `/view/${name}`;
+}
+
 /** The rule set URL each client imports; the Surge one follows the selected mode. */
 export function clientUrl(client: Client, origin: string, mode: Mode, name: string, tag: string | null): string {
 	return client === 'surge' ? ruleUrl(origin, mode, name, tag) : binaryUrl(origin, client, name, tag);

@@ -1,30 +1,16 @@
-import { error } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 
-import { DEFAULT_MODE, isMode } from '#lib/geosite.ts';
-import { listMeta } from '#lib/seo.ts';
-import { getListPage, site } from '#lib/server/api.ts';
-import { PAGE_HEADERS } from '#lib/server/http.ts';
+import { viewPath } from '#lib/geosite.ts';
+import { getManifest } from '#lib/server/api.ts';
 import { orUnavailable } from '#lib/server/load.ts';
 
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params, url, setHeaders }) => {
-	const requestedMode = url.searchParams.get('mode');
-	const mode = isMode(requestedMode) ? requestedMode : DEFAULT_MODE;
-	const requestedTag = url.searchParams.get('tag');
-	const tag = requestedTag && /^[a-z0-9!-]+$/.test(requestedTag) ? requestedTag : null;
-	const allSources = url.searchParams.get('sources') === 'all';
-	const result = await orUnavailable(getListPage(mode, params.name, tag, allSources));
-	if (!result) error(404, `list not found: ${params.name}`);
-	setHeaders(PAGE_HEADERS);
-	return {
-		meta: listMeta(locals.lang, site().origin, result),
-		detail: result.detail,
-		allSources,
-		mode: result.mode,
-		tag: result.filter,
-		preview: result.preview,
-		includes: result.includes,
-		includedBy: result.includedBy
-	};
+export const load: PageServerLoad = async ({ params, url, setHeaders }) => {
+	const { manifest } = await orUnavailable(getManifest());
+	if (!manifest.lists.some((list) => list.name === params.name)) {
+		error(404, `list not found: ${params.name}`);
+	}
+	setHeaders({ 'cache-control': 'public, max-age=3600, s-maxage=86400' });
+	redirect(308, `${viewPath(params.name)}${url.search}`);
 };

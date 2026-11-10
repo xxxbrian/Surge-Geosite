@@ -57,7 +57,7 @@ test('home lists every rule set as a crawlable link', async () => {
 	assert.match(body, new RegExp(`<link rel="canonical" href="${ORIGIN}/"`));
 	assert.match(body, /"@type":"WebSite"/);
 	for (const name of ['0x0', 'category-ads-all', 'google', 'netflix', 'youtube']) {
-		assert.match(body, new RegExp(`<a href="/${name}">`));
+		assert.match(body, new RegExp(`<a href="/view/${name}">`));
 	}
 	// Full content is in the initial HTML; SvelteKit's generated client hydrates it.
 	assert.match(body, /_app\/immutable\/entry\/start\./);
@@ -78,33 +78,46 @@ test('legacy language URLs permanently redirect to the shared homepage', async (
 	}
 });
 
+test('legacy list and view root URLs permanently redirect without chaining 404s', async () => {
+	const legacy = await html('/google?mode=strict&tag=cn', { redirect: 'manual' });
+	assert.equal(legacy.response.status, 308);
+	assert.equal(legacy.response.headers.get('location'), '/view/google?mode=strict&tag=cn');
+
+	const viewRoot = await html('/view', { redirect: 'manual' });
+	assert.equal(viewRoot.response.status, 308);
+	assert.equal(viewRoot.response.headers.get('location'), '/');
+
+	const missingLegacy = await html('/not-a-list', { redirect: 'manual' });
+	assert.equal(missingLegacy.response.status, 404);
+});
+
 test('rule set pages describe the list and default to balanced', async () => {
-	const { response, body } = await html('/google');
+	const { response, body } = await html('/view/google');
 	assert.equal(response.status, 200);
 	assert.equal(response.headers.get('x-robots-tag'), null);
 	assert.doesNotMatch(body, /<meta name="(?:robots|googlebot)" content="[^"]*noindex/);
 	assert.match(body, /<title>google · Surge 规则集 \| Surge Geosite<\/title>/);
-	assert.match(body, new RegExp(`<link rel="canonical" href="${ORIGIN}/google"`));
+	assert.match(body, new RegExp(`<link rel="canonical" href="${ORIGIN}/view/google"`));
 	assert.match(body, /List of all domains being operated by Google Inc\./);
 	assert.match(body, /href="https:\/\/surge\.test\/geosite\/google"[^>]*data-url="surge"[^>]*>surge\.test\/geosite\/google<\/a>/);
 	assert.match(body, /data-url="srs"[^>]*>surge\.test\/geosite-srs\/google</);
 	assert.match(body, /data-url="mrs"[^>]*>surge\.test\/geosite-mrs\/google</);
 	assert.doesNotMatch(body, /RULE-SET|PROXY/);
-	assert.match(body, /<a href="\/youtube">youtube/);
+	assert.match(body, /<a href="\/view\/youtube">youtube/);
 	assert.match(body, /查看全部 246 条/);
 
-	const filtered = await html('/google?mode=strict&tag=cn');
+	const filtered = await html('/view/google?mode=strict&tag=cn');
 	assert.match(filtered.body, />surge\.test\/geosite\/strict\/google@cn</);
 	assert.match(filtered.body, />surge\.test\/geosite-srs\/google@cn</);
-	assert.match(filtered.body, new RegExp(`<link rel="canonical" href="${ORIGIN}/google"`));
+	assert.match(filtered.body, new RegExp(`<link rel="canonical" href="${ORIGIN}/view/google"`));
 	assert.match(filtered.body, /DOMAIN-SUFFIX,google\.cn/);
 	assert.doesNotMatch(filtered.body, /DOMAIN-SUFFIX,google\.com/);
 
-	const missing = await html('/not-a-list');
+	const missing = await html('/view/not-a-list');
 	assert.equal(missing.response.status, 404);
 	assert.equal(missing.response.headers.get('cache-control'), 'public, max-age=60');
 	assert.match(missing.body, /<meta name="robots" content="noindex"/);
-	assert.equal((await html('/Google')).response.status, 404);
+	assert.equal((await html('/view/Google')).response.status, 404);
 });
 
 test('a search query hides other lists without removing them', async () => {
@@ -116,7 +129,7 @@ test('a search query hides other lists without removing them', async () => {
 });
 
 test('the language switch stores a cookie and keeps the URL', async () => {
-	const form = new URLSearchParams({ lang: 'en', back: '/google?tag=cn' });
+	const form = new URLSearchParams({ lang: 'en', back: '/view/google?tag=cn' });
 	const response = await stack.fetch('/settings?/lang', {
 		method: 'POST',
 		body: form,
@@ -124,11 +137,11 @@ test('the language switch stores a cookie and keeps the URL', async () => {
 		redirect: 'manual'
 	});
 	assert.equal(response.status, 303);
-	assert.equal(response.headers.get('location'), '/google?tag=cn');
+	assert.equal(response.headers.get('location'), '/view/google?tag=cn');
 	const cookie = response.headers.get('set-cookie');
 	assert.match(cookie, /^lang=en;/);
 
-	const english = await html('/google', { headers: { cookie: 'lang=en' } });
+	const english = await html('/view/google', { headers: { cookie: 'lang=en' } });
 	assert.match(english.body, /<html lang="en">/);
 	assert.match(english.body, /<title>google · Surge rule set \| Surge Geosite<\/title>/);
 
@@ -144,18 +157,18 @@ test('the language switch stores a cookie and keeps the URL', async () => {
 test('the theme switch stores a cookie and renders it on the server', async () => {
 	const response = await stack.fetch('/settings?/theme', {
 		method: 'POST',
-		body: new URLSearchParams({ theme: 'dark', back: '/google' }),
+		body: new URLSearchParams({ theme: 'dark', back: '/view/google' }),
 		headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'text/html', origin: ORIGIN },
 		redirect: 'manual'
 	});
 	assert.equal(response.status, 303);
-	assert.equal(response.headers.get('location'), '/google');
+	assert.equal(response.headers.get('location'), '/view/google');
 	const cookie = response.headers.get('set-cookie');
 	assert.match(cookie, /^theme=dark;/);
 	// Preferences are written by form actions, so client code need not read the cookie.
 	assert.match(cookie, /httponly/i);
 
-	const dark = await html('/google', { headers: { cookie: 'theme=dark' } });
+	const dark = await html('/view/google', { headers: { cookie: 'theme=dark' } });
 	assert.match(dark.body, /<html lang="zh-CN" data-theme="dark">/);
 	const light = await html('/', { headers: { cookie: 'theme=light' } });
 	assert.match(light.body, /<html lang="zh-CN" data-theme="light">/);
@@ -195,7 +208,7 @@ test('the theme toggle switches the palette in place and persists the choice', a
 	assert.equal(cookie.httpOnly, true);
 
 	await page.locator('[data-name="google"] a').click();
-	await page.waitForURL('**/google');
+	await page.waitForURL('**/view/google');
 	assert.equal(await html.getAttribute('data-theme'), 'dark');
 	await page.goBack();
 	await page.waitForFunction(() => document.querySelector('[data-directory]') !== null);
@@ -255,7 +268,7 @@ test('robots.txt and the sitemap point at every page', async () => {
 	assert.deepEqual(locations, [
 		`${ORIGIN}/`,
 		`${ORIGIN}/about`,
-		...['0x0', 'category-ads-all', 'google', 'netflix', 'youtube'].map((name) => `${ORIGIN}/${name}`)
+		...['0x0', 'category-ads-all', 'google', 'netflix', 'youtube'].map((name) => `${ORIGIN}/view/${name}`)
 	]);
 });
 
@@ -277,11 +290,11 @@ test('search filters the directory as you type', async (t) => {
 	assert.deepEqual(requests, [], 'filtering the loaded directory must not fetch server data');
 	await page.getByRole('searchbox').fill('youtube');
 	await page.getByRole('searchbox').press('Enter');
-	await page.waitForURL('**/youtube');
+	await page.waitForURL('**/view/youtube');
 });
 
 test('mode and tag switches update the links, counts and preview in place', async (t) => {
-	const page = await open(t, '/google');
+	const page = await open(t, '/view/google');
 	await screenshot(page, 'list-desktop');
 	const surge = page.locator('[data-url="surge"]');
 	assert.equal(await page.locator('[data-preview]').evaluate((element) => element.textContent.split('\n').length), 200);
@@ -322,22 +335,22 @@ test('mode and tag switches update the links, counts and preview in place', asyn
 });
 
 test('client navigation and browser history keep rule selections and preferences consistent', async (t) => {
-	const page = await open(t, '/google');
+	const page = await open(t, '/view/google');
 	await page.evaluate(() => (window.__navigationTest = true));
 	await page.locator('[data-tag-link="cn"]').click();
-	await page.waitForURL('**/google?tag=cn');
+	await page.waitForURL('**/view/google?tag=cn');
 	await page.locator('[data-mode-link="strict"]').click();
-	await page.waitForURL('**/google?mode=strict&tag=cn');
+	await page.waitForURL('**/view/google?mode=strict&tag=cn');
 	await page.goBack();
-	await page.waitForURL('**/google?tag=cn');
+	await page.waitForURL('**/view/google?tag=cn');
 	await page.waitForFunction(() => document.querySelector('[data-mode-link="balanced"]').getAttribute('aria-current') === 'true');
 	assert.equal(await page.locator('[data-url="surge"]').textContent(), 'surge.test/geosite/google@cn');
 	await page.goForward();
-	await page.waitForURL('**/google?mode=strict&tag=cn');
+	await page.waitForURL('**/view/google?mode=strict&tag=cn');
 	await page.waitForFunction(() => document.querySelector('[data-url="surge"]').textContent === 'surge.test/geosite/strict/google@cn');
 
-	await page.locator('.side a[href="/youtube"]').first().click();
-	await page.waitForURL('**/youtube');
+	await page.locator('.side a[href="/view/youtube"]').first().click();
+	await page.waitForURL('**/view/youtube');
 	await page.waitForFunction(() => document.querySelector('h1').textContent === 'youtube');
 	assert.equal(await page.locator('[data-url="surge"]').textContent(), 'surge.test/geosite/youtube');
 	await page.locator('footer a[href="/about"]').click();
@@ -379,9 +392,9 @@ test('search, rule links and preference forms work without JavaScript', async (t
 	await page.getByRole('searchbox').press('Enter');
 	await page.waitForURL('**/?q=netflix');
 	await page.locator('[data-name="netflix"] a').click();
-	await page.waitForURL('**/netflix');
+	await page.waitForURL('**/view/netflix');
 	await page.locator('[data-mode-link="full"]').click();
-	await page.waitForURL('**/netflix?mode=full');
+	await page.waitForURL('**/view/netflix?mode=full');
 	assert.equal(await page.locator('[data-url="surge"]').textContent(), 'surge.test/geosite/full/netflix');
 	await page.getByRole('button', { name: '切换到浅色模式' }).click();
 	await page.waitForLoadState('networkidle');
@@ -404,7 +417,7 @@ test('source origins expand on demand, preserve selections and work without Java
 	for (const javaScriptEnabled of [true, false]) {
 		const page = await browser.newPage({ javaScriptEnabled, viewport: { width: 390, height: 844 } });
 		t.after(() => page.close());
-		await page.goto(new URL('/large?mode=strict&tag=cn', sourceStack.url).href);
+		await page.goto(new URL('/view/large?mode=strict&tag=cn', sourceStack.url).href);
 		await page.waitForLoadState('networkidle');
 		assert.equal(await page.locator('[data-sources] li').count(), 12);
 		assert.equal(await page.locator('[data-sources-summary]').textContent(), '显示前 12 个，共 15 个');
@@ -414,7 +427,7 @@ test('source origins expand on demand, preserve selections and work without Java
 		assert.equal(new URL(page.url()).search, '?mode=strict&tag=cn&sources=all');
 		assert.equal(await page.locator('[data-rule-count]').textContent(), '1');
 		assert.equal(await page.locator('[data-preview]').textContent(), 'DOMAIN-SUFFIX,large.example');
-		assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), `${ORIGIN}/large`);
+		assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), `${ORIGIN}/view/large`);
 		await page.locator('[data-mode-link="full"]').click();
 		await page.locator('[data-mode-link="full"][aria-current="true"]').waitFor();
 		assert.equal(new URL(page.url()).search, '?mode=full&tag=cn&sources=all');
@@ -427,7 +440,7 @@ test('source origins expand on demand, preserve selections and work without Java
 });
 
 test('short list pages keep the column divider to the bottom', async (t) => {
-	const page = await open(t, '/netflix');
+	const page = await open(t, '/view/netflix');
 	const heights = await page.evaluate(() => {
 		const height = (selector) => document.querySelector(selector).getBoundingClientRect().height;
 		return { main: height('main.list'), doc: height('.doc'), side: height('.side') };
@@ -451,7 +464,7 @@ test('directory anchors and browser find reveal offscreen groups', async (t) => 
 });
 
 test('phone layouts do not scroll sideways', async (t) => {
-	for (const pathname of ['/', '/google', '/about']) {
+	for (const pathname of ['/', '/view/google', '/about']) {
 		const page = await open(t, pathname, { width: 390, height: 844 });
 		assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390, pathname);
 		// Every index label and copy button stays on one line, the size of its neighbours.

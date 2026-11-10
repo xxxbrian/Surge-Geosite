@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { clientUrl, displayUrl, formatVersion, groupByInitial, ruleUrl } from '../src/lib/geosite.ts';
+import { clientUrl, displayUrl, formatVersion, groupByInitial, ruleUrl, viewPath } from '../src/lib/geosite.ts';
 import { t } from '../src/lib/i18n.ts';
 import { inlineJson } from '../src/lib/seo.ts';
 
@@ -8,6 +8,7 @@ describe('rule links', () => {
 	test('keep the short form for the default mode', () => {
 		expect(ruleUrl('https://surge.test', 'balanced', 'google', null)).toBe('https://surge.test/geosite/google');
 		expect(ruleUrl('https://surge.test', 'strict', 'apple', 'cn')).toBe('https://surge.test/geosite/strict/apple@cn');
+		expect(viewPath('google')).toBe('/view/google');
 	});
 
 	test('give each client its URL; only Surge follows the mode', () => {

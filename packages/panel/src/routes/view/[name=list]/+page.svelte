@@ -2,7 +2,7 @@
 	import { navigating, page } from '$app/state';
 	import Head from '#lib/components/head.svelte';
 	import RuleUrl from '#lib/components/rule-url.svelte';
-	import { CLIENTS, clientUrl, formatVersion, MODES, ruleUrl, type Mode } from '#lib/geosite.ts';
+	import { CLIENTS, clientUrl, formatVersion, MODES, ruleUrl, viewPath, type Mode } from '#lib/geosite.ts';
 	import { formatNumber, t } from '#lib/i18n.ts';
 
 	import type { PageProps } from './$types';
@@ -21,7 +21,7 @@
 		if (tag) query.set('tag', tag);
 		if (allSources) query.set('sources', 'all');
 		const search = query.toString();
-		return search ? `?${search}` : `/${detail.name}`;
+		return search ? `?${search}` : viewPath(detail.name);
 	}
 </script>
 
@@ -96,7 +96,7 @@
 				<ul class="bars" data-sources>
 					{#each detail.sources as source (source.name)}
 						<li>
-							<a href="/{source.name}">{source.name}</a>
+							<a href={viewPath(source.name)}>{source.name}</a>
 							<i style="width: {Math.max(2, (source.entries / maxSource) * 100)}%"></i>
 							<span class="n">{formatNumber(source.entries)}</span>
 						</li>
@@ -113,7 +113,7 @@
 					<h2><span>{t(lang, block.key as 'includes' | 'includedBy')}</span><span>{block.items.length}</span></h2>
 					<ul class="links">
 						{#each block.items as item (item.name)}
-							<li><a href="/{item.name}">{item.name}{#if item.rules !== null}<span class="n">{formatNumber(item.rules)}</span>{/if}</a></li>
+							<li><a href={viewPath(item.name)}>{item.name}{#if item.rules !== null}<span class="n">{formatNumber(item.rules)}</span>{/if}</a></li>
 						{/each}
 					</ul>
 				</section>

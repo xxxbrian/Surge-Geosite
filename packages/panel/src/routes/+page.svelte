@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import Head from '#lib/components/head.svelte';
-	import { formatVersion } from '#lib/geosite.ts';
+	import { formatVersion, viewPath } from '#lib/geosite.ts';
 	import { formatNumber, t } from '#lib/i18n.ts';
 
 	import type { PageProps } from './$types';
@@ -62,7 +62,7 @@
 			<h2>{group.label}</h2>
 			<ul class="cols">
 				{#each group.items as list (list.name)}
-					<li data-name={list.name} hidden={!list.match}><a href="/{list.name}"><span>{list.name}</span><span class="n">{formatNumber(list.rules)}</span></a></li>
+					<li data-name={list.name} hidden={!list.match}><a href={viewPath(list.name)}><span>{list.name}</span><span class="n">{formatNumber(list.rules)}</span></a></li>
 				{/each}
 			</ul>
 		</section>
