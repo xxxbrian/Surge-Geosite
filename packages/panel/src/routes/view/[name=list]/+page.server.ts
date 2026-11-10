@@ -16,9 +16,10 @@ export const load: PageServerLoad = async ({ locals, params, url, setHeaders }) 
 	const allSources = url.searchParams.get('sources') === 'all';
 	const result = await orUnavailable(getListPage(mode, params.name, tag, allSources));
 	if (!result) error(404, `list not found: ${params.name}`);
-	setHeaders(PAGE_HEADERS);
+	const filtered = url.searchParams.has('mode') || url.searchParams.has('tag') || url.searchParams.has('sources');
+	setHeaders(filtered ? { ...PAGE_HEADERS, 'x-robots-tag': 'noindex, follow' } : PAGE_HEADERS);
 	return {
-		meta: listMeta(locals.lang, site().origin, result),
+		meta: listMeta(locals.lang, site().origin, result, { indexed: !filtered }),
 		detail: result.detail,
 		allSources,
 		mode: result.mode,

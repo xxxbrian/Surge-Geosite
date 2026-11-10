@@ -39,17 +39,17 @@ const listPage: ListPageData = {
 };
 
 // Only the fields used by these hooks, loaders, and handlers are needed here.
-function requestEvent(path: string, method = 'GET', name = 'google') {
+function requestEvent(path: string, method = 'GET', requestHeaders?: HeadersInit, name = 'google') {
 	const url = new URL(path, 'https://untrusted-request.test');
 	const headers = new Headers();
 	const event = {
 		url,
-		request: new Request(url, { method }),
+		request: new Request(url, { method, headers: requestHeaders }),
 		cookies: { get: () => undefined },
 		locals: { lang: 'en', theme: null },
 		params: { name },
 		setHeaders(values: Record<string, string>) {
-			for (const [name, value] of Object.entries(values)) headers.set(name, value);
+			for (const [key, value] of Object.entries(values)) headers.set(key, value);
 		}
 	} as unknown as RequestEvent;
 	return { event, headers };
@@ -63,6 +63,7 @@ beforeEach(() => {
 		const path = new URL(String(input)).pathname;
 		const headers = { 'x-robots-tag': 'noindex', etag: '"indexing-fixture"' };
 		if (path === '/geosite-meta') return Response.json(manifest, { headers });
+		if (path === '/geosite-meta/page/balanced/google') return Response.json(listPage, { headers });
 		if (path === '/geosite-meta/page/balanced/google%40cn') return Response.json({ ...listPage, filter: 'cn' }, { headers });
 		return new Response('DOMAIN-SUFFIX,google.com\n', { headers });
 	});
@@ -88,16 +89,17 @@ describe.each([
 	});
 
 	test.each([
-		{ path: '/?q=google', canonical: '/', load: homeLoad },
+		{ path: '/', canonical: '/', load: homeLoad },
 		{ path: '/about', canonical: '/about', load: aboutLoad },
-		{ path: '/view/google?mode=balanced&tag=cn', canonical: '/view/google', load: listLoad }
-	])('applies indexing to a successful page at $path without leaking API headers', async ({ path, canonical, load }) => {
+		{ path: '/view/google', canonical: '/view/google', load: listLoad }
+	])('applies indexing to a canonical page at $path without leaking API headers', async ({ path, canonical, load }) => {
 		const { event, headers } = requestEvent(path);
 		const response = await handle({
 			event,
 			resolve: async () => {
 				const page = await load(event as PageEvent);
 				expect(page?.meta.canonical).toBe(`${origin}${canonical}`);
+				expect(page?.meta.url).toBe(`${origin}${canonical}`);
 				expect(JSON.stringify(page?.meta.jsonLd)).not.toContain('untrusted-request.test');
 				return new Response('page', { headers });
 			}
@@ -108,14 +110,33 @@ describe.each([
 		expect(env.GEOSITE_API.fetch).toHaveBeenCalled();
 	});
 
+	test.each([
+		{ path: '/?q=google', url: '/', load: homeLoad },
+		{ path: '/view/google?mode=balanced&tag=cn', url: '/view/google', load: listLoad },
+		{ path: '/view/google?sources=all', url: '/view/google', load: listLoad }
+	])('marks parameterized view $path as noindex, follow and omits canonical', async ({ path, url, load }) => {
+		const { event, headers } = requestEvent(path);
+		const response = await handle({
+			event,
+			resolve: async () => {
+				const page = await load(event as PageEvent);
+				expect(page?.meta.canonical).toBeNull();
+				expect(page?.meta.url).toBe(`${origin}${url}`);
+				return new Response('page', { headers });
+			}
+		});
+		expect(response.status).toBe(200);
+		expect(response.headers.get('x-robots-tag')).toBe(noindex ? 'noindex' : 'noindex, follow');
+	});
+
 	test('permanently redirects legacy list URLs to /view/{name} and 404s unknown names', async () => {
-		const { event } = requestEvent('/google?mode=strict&tag=cn', 'GET', 'google');
+		const { event } = requestEvent('/google?mode=strict&tag=cn', 'GET', undefined, 'google');
 		await expect(legacyListLoad(event as Parameters<typeof legacyListLoad>[0])).rejects.toMatchObject({
 			status: 308,
 			location: '/view/google?mode=strict&tag=cn'
 		});
 
-		const missing = requestEvent('/unknown-list', 'GET', 'unknown-list');
+		const missing = requestEvent('/unknown-list', 'GET', undefined, 'unknown-list');
 		await expect(legacyListLoad(missing.event as Parameters<typeof legacyListLoad>[0])).rejects.toMatchObject({
 			status: 404
 		});
@@ -147,17 +168,23 @@ describe.each([
 			: `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
 	});
 
-	test('builds sitemap entries from the configured origin and adds only staging noindex', async () => {
+	test('builds sitemap entries under /view with ETag support and adds only staging noindex', async () => {
 		const { event } = requestEvent('/sitemap.xml');
 		const response = await handle({ event, resolve: async () => sitemapGet(event as Parameters<typeof sitemapGet>[0]) });
 		expect(response.status).toBe(200);
 		expect(response.headers.get('content-type')).toBe('application/xml; charset=utf-8');
+		expect(response.headers.get('cache-control')).toContain('s-maxage=3600');
+		expect(response.headers.get('etag')).toBe(`"sitemap-${manifest.tag}"`);
 		expect(response.headers.get('x-robots-tag')).toBe(noindex ? 'noindex' : null);
 		const body = await response.text();
 		expect([...body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])).toEqual([
 			`${origin}/`, `${origin}/about`, `${origin}/view/apple`, `${origin}/view/google`
 		]);
 		expect(body).not.toContain('untrusted-request.test');
+
+		const cached = requestEvent('/sitemap.xml', 'GET', { 'if-none-match': `"sitemap-${manifest.tag}"` });
+		const notModified = await handle({ event: cached.event, resolve: async () => sitemapGet(cached.event as Parameters<typeof sitemapGet>[0]) });
+		expect(notModified.status).toBe(304);
 	});
 
 	test.each([

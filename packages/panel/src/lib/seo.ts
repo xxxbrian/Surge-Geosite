@@ -6,20 +6,27 @@ import { formatNumber, type Lang } from '#lib/i18n.ts';
 export interface PageMeta {
 	title: string;
 	description: string;
-	canonical: string;
+	url: string;
+	canonical: string | null;
 	jsonLd: unknown;
 	ogType?: 'website' | 'article';
 }
 
-export function homeMeta(lang: Lang, origin: string, manifest: Manifest): PageMeta {
+export interface MetaOptions {
+	indexed?: boolean;
+}
+
+export function homeMeta(lang: Lang, origin: string, manifest: Manifest, { indexed = true }: MetaOptions = {}): PageMeta {
 	const lists = formatNumber(manifest.stats.lists);
+	const url = `${origin}/`;
 	return {
 		title: lang === 'zh' ? 'Surge Geosite：v2fly geosite 转 Surge 规则集' : 'Surge Geosite: v2fly geosite lists as Surge rule sets',
 		description:
 			lang === 'zh'
 				? `把 v2fly/domain-list-community 的 geosite 规则转换为 Surge 规则集，并提供 sing-box 和 mihomo 格式。共 ${lists} 个规则集，跟随上游实时更新，支持 @cn 等标签过滤和 strict、balanced、full 三种模式。`
 				: `${lists} v2fly/domain-list-community geosite lists as Surge rule sets, plus sing-box and mihomo formats. Follows upstream releases within minutes, with tag filters such as @cn and strict, balanced and full modes.`,
-		canonical: `${origin}/`,
+		url,
+		canonical: indexed ? url : null,
 		jsonLd: {
 			'@context': 'https://schema.org',
 			'@type': 'WebSite',
@@ -34,7 +41,7 @@ export function homeMeta(lang: Lang, origin: string, manifest: Manifest): PageMe
 	};
 }
 
-export function listMeta(lang: Lang, origin: string, { detail, includes: related }: ListPageData): PageMeta {
+export function listMeta(lang: Lang, origin: string, { detail, includes: related }: ListPageData, { indexed = true }: MetaOptions = {}): PageMeta {
 	const rules = formatNumber(detail.rules.balanced);
 	const tags = detail.tags.map((tag) => `@${tag.name}`);
 	const includes = related.map((item) => item.name);
@@ -53,7 +60,8 @@ export function listMeta(lang: Lang, origin: string, { detail, includes: related
 	return {
 		title: `${detail.name} · ${lang === 'zh' ? 'Surge 规则集' : 'Surge rule set'} | Surge Geosite`,
 		description,
-		canonical: url,
+		url,
+		canonical: indexed ? url : null,
 		jsonLd: {
 			'@context': 'https://schema.org',
 			'@type': 'BreadcrumbList',
@@ -76,6 +84,7 @@ export function aboutMeta(lang: Lang, origin: string, manifest: Manifest): PageM
 	return {
 		title,
 		description,
+		url,
 		canonical: url,
 		ogType: 'article',
 		jsonLd: {

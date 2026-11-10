@@ -6,12 +6,13 @@ import { orUnavailable } from '#lib/server/load.ts';
 
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, setHeaders }) => {
+export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
 	const { manifest } = await orUnavailable(getManifest());
-	setHeaders(PAGE_HEADERS);
+	const filtered = url.searchParams.has('q');
+	setHeaders(filtered ? { ...PAGE_HEADERS, 'x-robots-tag': 'noindex, follow' } : PAGE_HEADERS);
 	const lists = manifest.lists.map((list) => ({ name: list.name, rules: list.rules.balanced }));
 	return {
-		meta: homeMeta(locals.lang, site().origin, manifest),
+		meta: homeMeta(locals.lang, site().origin, manifest, { indexed: !filtered }),
 		tag: manifest.tag,
 		stats: manifest.stats,
 		groups: groupByInitial(lists)

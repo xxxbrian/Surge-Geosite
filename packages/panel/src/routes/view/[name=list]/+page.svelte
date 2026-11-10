@@ -44,7 +44,7 @@
 				<span class="label">{t(lang, 'mode')}</span>
 				<span class="seg">
 					{#each MODES as mode (mode)}
-						<a href={href(mode, data.tag)} data-mode-link={mode} aria-current={mode === data.mode ? 'true' : undefined} title={t(lang, `mode_${mode}`)}
+						<a href={href(mode, data.tag)} rel="nofollow" data-mode-link={mode} aria-current={mode === data.mode ? 'true' : undefined} title={t(lang, `mode_${mode}`)}
 							>{mode}<small>{formatNumber(data.tag ? (detail.filters[data.tag]?.[mode] ?? 0) : detail.rules[mode])}</small></a
 						>
 					{/each}
@@ -54,9 +54,9 @@
 				<div class="control">
 					<span class="label">{t(lang, 'tag')}</span>
 					<span class="chips">
-						<a href={href(data.mode, null)} data-tag-link="" aria-current={data.tag === null ? 'true' : undefined}>{t(lang, 'allTags')}</a>
+						<a href={href(data.mode, null)} rel="nofollow" data-tag-link="" aria-current={data.tag === null ? 'true' : undefined}>{t(lang, 'allTags')}</a>
 						{#each detail.tags as item (item.name)}
-							<a href={href(data.mode, item.name)} data-tag-link={item.name} aria-current={item.name === data.tag ? 'true' : undefined}
+							<a href={href(data.mode, item.name)} rel="nofollow" data-tag-link={item.name} aria-current={item.name === data.tag ? 'true' : undefined}
 								>@{item.name}<small>{formatNumber(item.entries)}</small></a
 							>
 						{/each}
@@ -103,7 +103,7 @@
 					{/each}
 				</ul>
 				{#if detail.sourcesTotal > 12}
-					<p class="more-row"><a class="more" href={`${href(data.mode, data.tag, !data.allSources)}#sources`} data-sources-toggle aria-expanded={data.allSources}>{t(lang, data.allSources ? 'sourcesCollapse' : 'sourcesExpand')}</a></p>
+					<p class="more-row"><a class="more" href={`${href(data.mode, data.tag, !data.allSources)}#sources`} rel="nofollow" data-sources-toggle aria-expanded={data.allSources}>{t(lang, data.allSources ? 'sourcesCollapse' : 'sourcesExpand')}</a></p>
 				{/if}
 			</section>
 		{/if}

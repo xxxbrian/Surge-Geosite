@@ -104,12 +104,15 @@ test('rule set pages describe the list and default to balanced', async () => {
 	assert.match(body, /data-url="mrs"[^>]*>surge\.test\/geosite-mrs\/google</);
 	assert.doesNotMatch(body, /RULE-SET|PROXY/);
 	assert.match(body, /<a href="\/view\/youtube">youtube/);
+	assert.match(body, /rel="nofollow"[^>]*data-mode-link="strict"/);
+	assert.match(body, /rel="nofollow"[^>]*data-tag-link="cn"/);
 	assert.match(body, /查看全部 246 条/);
 
 	const filtered = await html('/view/google?mode=strict&tag=cn');
+	assert.equal(filtered.response.headers.get('x-robots-tag'), 'noindex, follow');
+	assert.doesNotMatch(filtered.body, /<link rel="canonical"/);
 	assert.match(filtered.body, />surge\.test\/geosite\/strict\/google@cn</);
 	assert.match(filtered.body, />surge\.test\/geosite-srs\/google@cn</);
-	assert.match(filtered.body, new RegExp(`<link rel="canonical" href="${ORIGIN}/view/google"`));
 	assert.match(filtered.body, /DOMAIN-SUFFIX,google\.cn/);
 	assert.doesNotMatch(filtered.body, /DOMAIN-SUFFIX,google\.com/);
 
@@ -121,7 +124,9 @@ test('rule set pages describe the list and default to balanced', async () => {
 });
 
 test('a search query hides other lists without removing them', async () => {
-	const { body } = await html('/?q=goo');
+	const { response, body } = await html('/?q=goo');
+	assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow');
+	assert.doesNotMatch(body, /<link rel="canonical"/);
 	assert.match(body, /<li data-name="google">/);
 	assert.match(body, /<li data-name="netflix" hidden="">/);
 	const none = await html('/?q=zzz');
@@ -263,7 +268,8 @@ test('the guide teaches every client and the update model', async () => {
 
 test('robots.txt and the sitemap point at every page', async () => {
 	assert.equal((await html('/robots.txt')).body, `User-agent: *\nAllow: /\nSitemap: ${ORIGIN}/sitemap.xml\n`);
-	const { body } = await html('/sitemap.xml');
+	const { response, body } = await html('/sitemap.xml');
+	assert.ok(response.headers.get('etag'));
 	const locations = [...body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
 	assert.deepEqual(locations, [
 		`${ORIGIN}/`,
@@ -427,7 +433,7 @@ test('source origins expand on demand, preserve selections and work without Java
 		assert.equal(new URL(page.url()).search, '?mode=strict&tag=cn&sources=all');
 		assert.equal(await page.locator('[data-rule-count]').textContent(), '1');
 		assert.equal(await page.locator('[data-preview]').textContent(), 'DOMAIN-SUFFIX,large.example');
-		assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), `${ORIGIN}/view/large`);
+		assert.equal(await page.locator('link[rel="canonical"]').count(), 0);
 		await page.locator('[data-mode-link="full"]').click();
 		await page.locator('[data-mode-link="full"][aria-current="true"]').waitFor();
 		assert.equal(new URL(page.url()).search, '?mode=full&tag=cn&sources=all');
