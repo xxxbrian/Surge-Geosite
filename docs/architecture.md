@@ -114,13 +114,14 @@ the upstream Go writers by `scripts/verify-formats`.
 
 ## Website
 
-- `/` lists every rule set as a link; `/<list>` is the page of one list, with its Surge, sing-box and
-  mihomo URLs. Pages render on the server and hydrate in the browser. Svelte components handle
+- `/` lists every rule set as a link; `/view/<list>` is the page of one list, with its Surge, sing-box and
+  mihomo URLs (legacy `/<list>` permanently redirects to `/view/<list>`). Pages render on the server and hydrate in the browser. Svelte components handle
   search and copying; mode and tag links use SvelteKit client navigation and server loaders.
   Search uses shallow navigation to filter the loaded directory without another request.
   Directory groups use `content-visibility: auto` while retaining every link in the initial HTML.
   Anchor targets and their preceding groups are laid out together to preserve jump offsets.
   Links preload route code on hover; mode and tag controls preload data on tap.
+  Filtered query views (`?q=`, `?mode=`, `?tag=`, `?sources=`) send `x-robots-tag: noindex, follow`.
 - `/about` is the guide: client configuration, modes and regex conversion, updates, metadata and the
   data license.
 - The language is a cookie (`zh` by default, `en`), and so is the theme (`light` or `dark`, the

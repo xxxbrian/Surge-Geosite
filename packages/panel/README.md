@@ -5,17 +5,19 @@ The website at `surge.bojin.co`, built with SvelteKit 3 on Cloudflare Workers.
 ## Pages
 
 - `/`: every list, grouped by initial, as plain links, with a one-line usage reference.
-  `?q=` hides lists whose names do not contain the query.
+  `?q=` hides lists whose names do not contain the query (served with `x-robots-tag: noindex, follow`).
 - `/about`: the guide, with client configuration, modes, regex conversion, updates, metadata and the
   data license.
-- `/<list>`: one page per list: description, mode and tag switches, copyable Surge, sing-box and
+- `/view/<list>`: one page per list: description, mode and tag switches, copyable Surge, sing-box and
   mihomo URLs, a preview of the first 200 rules, rule origins and inclusions.
   `?mode=` and `?tag=` select what the page shows. Origins show their total and the first 12
   by default; `?sources=all` expands the complete list on demand and can be collapsed again.
-  These links retain mode and tag selections and work without JavaScript. The canonical URL
-  is always `/<list>`. Direct origins are shown even when there is only one.
-- `/sitemap.xml`, `/robots.txt`, `/llms.txt`.
-- Legacy `/zh` and `/en` URLs permanently redirect to `/`, retaining query parameters.
+  These links carry `rel="nofollow"`, retain mode and tag selections, and work without JavaScript.
+  Filtered views send `x-robots-tag: noindex, follow` and omit the canonical link; unfiltered pages
+  have canonical URL `/view/<list>`. Direct origins are shown even when there is only one.
+- `/sitemap.xml` (ETag-revalidated, pointing to `/view/<list>`), `/robots.txt`, `/llms.txt`.
+- Legacy `/<list>`, `/view`, `/zh` and `/en` URLs permanently redirect to their canonical destinations,
+  retaining query parameters (`/<list>` returns `404` for unknown names).
 
 Pages use SvelteKit's default server rendering and client hydration. The initial HTML contains the
 full directory, rule previews and metadata. Svelte components handle live search and copying;

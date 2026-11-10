@@ -20,9 +20,9 @@
 
 ### 复制客户端链接
 
-打开 `https://surge.bojin.co/<规则集>`，可以预览 Surge 规则、查看条目来源，并复制对应客户端的链接。
+打开 `https://surge.bojin.co/view/<规则集>`，可以预览 Surge 规则、查看条目来源，并复制对应客户端的链接。
 
-[![google 规则集详情，展示模式和标签、三种客户端链接及规则预览](./docs/assets/panel-rule-set.png)](https://surge.bojin.co/google)
+[![google 规则集详情，展示模式和标签、三种客户端链接及规则预览](./docs/assets/panel-rule-set.png)](https://surge.bojin.co/view/google)
 
 ### 规则集链接格式
 

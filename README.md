@@ -20,10 +20,10 @@ Search by name or browse the alphabetical index.
 
 ### Copy the URL for your client
 
-Open a rule set page at `https://surge.bojin.co/<list>` to preview its Surge rules, see their sources,
+Open a rule set page at `https://surge.bojin.co/view/<list>` to preview its Surge rules, see their sources,
 and copy the URL for your client.
 
-[![The google rule set page with mode and tag filters, three client URLs, and a rule preview](./docs/assets/panel-rule-set.png)](https://surge.bojin.co/google)
+[![The google rule set page with mode and tag filters, three client URLs, and a rule preview](./docs/assets/panel-rule-set.png)](https://surge.bojin.co/view/google)
 
 ### Rule set URLs
 
