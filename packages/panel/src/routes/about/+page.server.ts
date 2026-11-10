@@ -8,5 +8,5 @@ import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 	const { manifest } = await orUnavailable(getManifest());
 	setHeaders(PAGE_HEADERS);
-	return { meta: aboutMeta(locals.lang, site().origin, manifest), stats: manifest.stats, tag: manifest.tag };
+	return { meta: aboutMeta(locals.lang, site().origin), stats: manifest.stats, tag: manifest.tag };
 };

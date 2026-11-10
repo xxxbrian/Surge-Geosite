@@ -79,6 +79,7 @@ code, pre, input, button { font-family: var(--mono); }
 .facts { display: flex; flex-wrap: wrap; gap: 2px 16px; font: 12.5px var(--mono); color: var(--muted); }
 .facts b { color: var(--fg); font-weight: 500; }
 .usage { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 10px 12px; background: var(--fill); font: 12px var(--mono); color: var(--muted); }
+.usage-item { display: inline-flex; flex-wrap: wrap; gap: 0 6px; }
 .usage code { color: var(--fg); overflow-wrap: anywhere; }
 .usage i { font-style: normal; color: var(--accent); }
 .usage .guide { color: var(--fg); text-underline-offset: 2px; }
@@ -120,6 +121,7 @@ code, pre, input, button { font-family: var(--mono); }
 .side { padding: 22px 18px 40px; display: grid; gap: 22px; align-content: start; min-width: 0; }
 .crumb { font: 12px var(--mono); color: var(--muted); }
 .name { margin: 0; font: 700 30px/1.15 var(--mono); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.name .ns { color: var(--muted); font-weight: 400; }
 .note { margin: -10px 0 0; color: var(--muted); max-width: 72ch; overflow-wrap: anywhere; }
 .eyebrow, .label, .sec h2 { margin: 0; font: 600 11px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .controls { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
@@ -140,7 +142,8 @@ code, pre, input, button { font-family: var(--mono); }
 .icon .done, .icon[data-done] .copy { display: none; }
 .icon[data-done] .done { display: block; color: var(--fg); }
 .hint { margin: 0; font: 12px var(--mono); color: var(--muted); }
-.more, .crumb a { text-underline-offset: 2px; }
+.hint a:hover { color: var(--fg); }
+.more, .crumb a, .hint a { text-underline-offset: 2px; }
 .sec { display: grid; gap: 8px; min-width: 0; scroll-margin-top: 70px; }
 .sec h2 { display: flex; justify-content: space-between; gap: 8px; }
 pre { margin: 0; max-height: 34rem; overflow: auto; padding: 10px 12px; border: 1px solid var(--line); background: var(--fill); font-size: 12px; line-height: 1.6; }

@@ -53,9 +53,10 @@ test('home lists every rule set as a crawlable link', async () => {
 	assert.equal(response.headers.get('vary'), 'cookie');
 	assert.match(response.headers.get('cache-control'), /s-maxage=300/);
 	assert.match(body, /<html lang="zh-CN">/);
-	assert.match(body, /<title>Surge Geosite：v2fly geosite 转 Surge 规则集<\/title>/);
+	assert.match(body, /<title>Surge Geosite：Geosite 规则集（Surge \/ sing-box \/ mihomo）<\/title>/);
 	assert.match(body, new RegExp(`<link rel="canonical" href="${ORIGIN}/"`));
 	assert.match(body, /"@type":"WebSite"/);
+	assert.doesNotMatch(body, /SearchAction/);
 	for (const name of ['0x0', 'category-ads-all', 'google', 'netflix', 'youtube']) {
 		assert.match(body, new RegExp(`<a href="/view/${name}">`));
 	}
@@ -96,12 +97,15 @@ test('rule set pages describe the list and default to balanced', async () => {
 	assert.equal(response.status, 200);
 	assert.equal(response.headers.get('x-robots-tag'), null);
 	assert.doesNotMatch(body, /<meta name="(?:robots|googlebot)" content="[^"]*noindex/);
-	assert.match(body, /<title>google · Surge 规则集 \| Surge Geosite<\/title>/);
+	assert.match(body, /<title>geosite:google 规则集 · Surge \/ sing-box \/ mihomo<\/title>/);
 	assert.match(body, new RegExp(`<link rel="canonical" href="${ORIGIN}/view/google"`));
 	assert.match(body, /List of all domains being operated by Google Inc\./);
 	assert.match(body, /href="https:\/\/surge\.test\/geosite\/google"[^>]*data-url="surge"[^>]*>surge\.test\/geosite\/google<\/a>/);
 	assert.match(body, /data-url="srs"[^>]*>surge\.test\/geosite-srs\/google</);
 	assert.match(body, /data-url="mrs"[^>]*>surge\.test\/geosite-mrs\/google</);
+	assert.match(body, /<a href="\/about#surge">Surge<\/a>/);
+	assert.match(body, /<a href="\/about#sing-box">sing-box<\/a>/);
+	assert.match(body, /<a href="\/about#mihomo">mihomo<\/a>/);
 	assert.doesNotMatch(body, /RULE-SET|PROXY/);
 	assert.match(body, /<a href="\/view\/youtube">youtube/);
 	assert.match(body, /rel="nofollow"[^>]*data-mode-link="strict"/);
@@ -148,7 +152,7 @@ test('the language switch stores a cookie and keeps the URL', async () => {
 
 	const english = await html('/view/google', { headers: { cookie: 'lang=en' } });
 	assert.match(english.body, /<html lang="en">/);
-	assert.match(english.body, /<title>google · Surge rule set \| Surge Geosite<\/title>/);
+	assert.match(english.body, /<title>geosite:google rule set · Surge \/ sing-box \/ mihomo<\/title>/);
 
 	const offsite = await stack.fetch('/settings?/lang', {
 		method: 'POST',
@@ -251,7 +255,7 @@ test('the guide teaches every client and the update model', async () => {
 	assert.equal(response.headers.get('x-robots-tag'), null);
 	assert.doesNotMatch(body, /<meta name="(?:robots|googlebot)" content="[^"]*noindex/);
 	assert.equal(response.headers.get('vary'), 'cookie');
-	assert.match(body, /<title>Surge Geosite 使用教程：规则集、模式与标签<\/title>/);
+	assert.match(body, /<title>Geosite 规则集配置教程：Surge、sing-box、mihomo<\/title>/);
 	assert.match(body, new RegExp(`<link rel="canonical" href="${ORIGIN}/about"`));
 	assert.match(body, /property="og:type" content="article"/);
 	assert.match(body, /"@type":"TechArticle"/);
@@ -263,7 +267,7 @@ test('the guide teaches every client and the update model', async () => {
 
 	const english = await html('/about', { headers: { cookie: 'lang=en' } });
 	assert.match(english.body, /<html lang="en">/);
-	assert.match(english.body, /<title>Surge Geosite guide: rule sets, modes and tags<\/title>/);
+	assert.match(english.body, /<title>How to use Geosite rule sets in Surge, sing-box and mihomo<\/title>/);
 });
 
 test('robots.txt and the sitemap point at every page', async () => {
@@ -335,7 +339,7 @@ test('mode and tag switches update the links, counts and preview in place', asyn
 	await copySurge.click();
 	await page.locator('[data-copy-url="surge"][data-done]').waitFor();
 	assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `${ORIGIN}/geosite/strict/google`);
-	await page.getByRole('button', { name: '复制 mihomo 链接' }).click();
+	await page.getByRole('button', { name: '复制 mihomo (.mrs) 链接' }).click();
 	await page.locator('[data-copy-url="mrs"][data-done]').waitFor();
 	assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `${ORIGIN}/geosite-mrs/google`);
 });
@@ -357,7 +361,7 @@ test('client navigation and browser history keep rule selections and preferences
 
 	await page.locator('.side a[href="/view/youtube"]').first().click();
 	await page.waitForURL('**/view/youtube');
-	await page.waitForFunction(() => document.querySelector('h1').textContent === 'youtube');
+	await page.waitForFunction(() => document.querySelector('h1').textContent === 'geosite:youtube');
 	assert.equal(await page.locator('[data-url="surge"]').textContent(), 'surge.test/geosite/youtube');
 	await page.locator('footer a[href="/about"]').click();
 	await page.waitForURL('**/about');
@@ -368,7 +372,7 @@ test('client navigation and browser history keep rule selections and preferences
 	await page.waitForFunction(() => !document.querySelector('.theme button').disabled);
 	await page.getByRole('button', { name: 'EN', exact: true }).click();
 	await page.waitForFunction(() => document.documentElement.lang === 'en');
-	assert.match(await page.title(), /Surge Geosite guide/);
+	assert.match(await page.title(), /How to use Geosite rule sets/);
 	assert.equal(new URL(page.url()).pathname, '/about');
 	assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
 	assert.equal(await page.evaluate(() => window.__navigationTest), true, 'all navigation should stay in the hydrated document');
@@ -409,7 +413,7 @@ test('search, rule links and preference forms work without JavaScript', async (t
 	await page.getByRole('button', { name: 'EN', exact: true }).click();
 	await page.waitForLoadState('networkidle');
 	assert.equal(await page.locator('html').getAttribute('lang'), 'en');
-	assert.match(await page.title(), /netflix · Surge rule set/);
+	assert.match(await page.title(), /geosite:netflix rule set/);
 });
 
 test('source origins expand on demand, preserve selections and work without JavaScript', async (t) => {

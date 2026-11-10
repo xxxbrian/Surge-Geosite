@@ -4,7 +4,7 @@
 	import { displayUrl, type Client } from '#lib/geosite.ts';
 	import { t, type Lang } from '#lib/i18n.ts';
 
-	let { client, url, lang }: { client: { key: Client; label: string }; url: string; lang: Lang } = $props();
+	let { client, url, lang }: { client: { key: Client; label: string; copyLabel: string }; url: string; lang: Lang } = $props();
 	let link: HTMLAnchorElement;
 	let copied = $state(false);
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -31,7 +31,7 @@
 <li>
 	<span class="client">{client.label}</span>
 	<a bind:this={link} class="url" href={url} data-url={client.key} rel="nofollow" data-sveltekit-reload>{displayUrl(url)}</a>
-	<button type="button" class="icon" onclick={copy} data-copy-url={client.key} data-done={copied ? '' : undefined} aria-label={t(lang, 'copyLink', { client: client.label })}>
+	<button type="button" class="icon" onclick={copy} data-copy-url={client.key} data-done={copied ? '' : undefined} aria-label={t(lang, 'copyLink', { client: client.copyLabel })}>
 		<CopyIcon />
 	</button>
 </li>

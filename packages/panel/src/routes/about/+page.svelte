@@ -73,7 +73,7 @@ rules:
 
 	{#if lang === 'zh'}
 		<section id="surge">
-			<h2>1. 在 Surge 中使用</h2>
+			<h2>在 Surge 中使用（RULE-SET）</h2>
 			<p>
 				每条 geosite 列表对应一个 URL。<code>google</code> 使用默认的 <code>balanced</code> 模式；把路径换成
 				<code>/geosite/strict/google</code> 或 <code>/geosite/full/google</code> 可以选择其它模式。下面的策略名
@@ -92,7 +92,7 @@ rules:
 		</section>
 
 		<section id="sing-box">
-			<h2>2. 在 sing-box 中使用</h2>
+			<h2>在 sing-box 中使用（.srs 规则集）</h2>
 			<p>
 				<code>/geosite-srs/&lt;列表&gt;</code> 返回 sing-box 的二进制规则集 <code>.srs</code>（版本
 				1），保留域名、关键词和正则。声明一个 remote <code>rule_set</code>，再在路由规则里引用它的 tag：
@@ -106,7 +106,7 @@ rules:
 		</section>
 
 		<section id="mihomo">
-			<h2>3. 在 mihomo 中使用</h2>
+			<h2>在 mihomo / Clash Meta 中使用（.mrs 规则集）</h2>
 			<p>
 				<code>/geosite-mrs/&lt;列表&gt;</code> 返回 mihomo 的 <code>.mrs</code> 规则集，按 domain 行为组织，用
 				zstd 压缩：
@@ -119,7 +119,7 @@ rules:
 		</section>
 
 		<section id="tags">
-			<h2>4. 标签与包含关系</h2>
+			<h2>标签与包含关系</h2>
 			<p>
 				上游用 <code>@tag</code> 给条目打标签。加上标签后缀只保留带该标签的条目，例如 <code>google@cn</code>
 				只保留 <code>google</code> 中带 <code>@cn</code> 标签的条目。标签由上游维护，内容会随版本变化；列表页会显示可用标签和各自的条目数。
@@ -131,7 +131,7 @@ rules:
 		</section>
 
 		<section id="modes">
-			<h2>5. 三种模式与正则转换</h2>
+			<h2>三种模式与正则转换</h2>
 			<p>
 				geosite 源文件有四种条目：<code>domain:</code>（含所有子域）、<code>full:</code>（只匹配自身）、<code>keyword:</code>
 				和 <code>regexp:</code>。前两种直接映射到 Surge 的 <code>DOMAIN-SUFFIX</code> 和
@@ -161,7 +161,7 @@ rules:
 		</section>
 
 		<section id="updates">
-			<h2>6. 数据如何更新</h2>
+			<h2>数据如何更新</h2>
 			<p>
 				Worker 的 cron 每分钟向上游 release 发一次 HEAD，从重定向里读出最新的版本 tag。tag
 				没变时只记录检查时间；变了就下载该 tag 的源码压缩包，在 Worker 里构建全部列表、三种模式和全部标签，再加上
@@ -181,7 +181,7 @@ rules:
 		</section>
 
 		<section id="meta">
-			<h2>7. 元数据与机器可读接口</h2>
+			<h2>元数据与机器可读接口</h2>
 			<p>
 				面板展示的数据全部来自 API Worker：<a href="/geosite">/geosite</a> 返回列表和标签的索引，<a href="/geosite-meta"
 					>/geosite-meta</a
@@ -196,9 +196,9 @@ rules:
 		</section>
 
 		<section id="source">
-			<h2>8. 来源与许可</h2>
+			<h2>来源与许可</h2>
 			<p>
-				数据来自 <a href="https://github.com/v2fly/domain-list-community" rel="noopener" target="_blank"
+				规则数据与 V2Ray / Xray 的 <code>geosite.dat</code> 同源，来自 <a href="https://github.com/v2fly/domain-list-community" rel="noopener" target="_blank"
 					>v2fly/domain-list-community</a
 				>，按其 MIT License 分发（Copyright 2018-2019 V2Ray）。本站只做格式转换和托管；如果某个域名分类不正确，请先在上游修正，下一次
 				release 会自动同步。
@@ -212,7 +212,7 @@ rules:
 		</section>
 	{:else}
 		<section id="surge">
-			<h2>1. Use with Surge</h2>
+			<h2>Using with Surge (RULE-SET)</h2>
 			<p>
 				Every geosite list has its own URL. <code>google</code> uses the default <code>balanced</code> mode; use
 				<code>/geosite/strict/google</code> or <code>/geosite/full/google</code> to pick another. The policy names
@@ -233,7 +233,7 @@ rules:
 		</section>
 
 		<section id="sing-box">
-			<h2>2. Use with sing-box</h2>
+			<h2>Using with sing-box (.srs rule sets)</h2>
 			<p>
 				<code>/geosite-srs/&lt;list&gt;</code> returns a sing-box binary rule set, <code>.srs</code> (version 1), which
 				keeps domains, keywords and regexes. Declare a remote <code>rule_set</code> and reference its tag from a route
@@ -248,7 +248,7 @@ rules:
 		</section>
 
 		<section id="mihomo">
-			<h2>3. Use with mihomo</h2>
+			<h2>Using with mihomo / Clash Meta (.mrs rule sets)</h2>
 			<p>
 				<code>/geosite-mrs/&lt;list&gt;</code> returns a mihomo <code>.mrs</code> rule set with domain behavior,
 				compressed with zstd:
@@ -262,7 +262,7 @@ rules:
 		</section>
 
 		<section id="tags">
-			<h2>4. Tags and includes</h2>
+			<h2>Tags and includes</h2>
 			<p>
 				Upstream marks entries with <code>@tag</code>. A tag suffix keeps only the tagged entries: for example,
 				<code>google@cn</code> keeps entries in <code>google</code> marked <code>@cn</code>. Upstream maintains the tags,
@@ -277,7 +277,7 @@ rules:
 		</section>
 
 		<section id="modes">
-			<h2>5. Modes and regex conversion</h2>
+			<h2>Modes and regex conversion</h2>
 			<p>
 				A geosite source file has four kinds of entries: <code>domain:</code> (all subdomains), <code>full:</code>
 				(exactly itself), <code>keyword:</code> and <code>regexp:</code>. The first two map directly to Surge's
@@ -310,7 +310,7 @@ rules:
 		</section>
 
 		<section id="updates">
-			<h2>6. How updates work</h2>
+			<h2>How updates work</h2>
 			<p>
 				A Worker cron sends a HEAD to the upstream release every minute and reads the latest tag from the redirect. If
 				the tag is unchanged it only records the check time. If it changed, the Worker downloads that tag's source
@@ -332,7 +332,7 @@ rules:
 		</section>
 
 		<section id="meta">
-			<h2>7. Metadata and machine-readable endpoints</h2>
+			<h2>Metadata and machine-readable endpoints</h2>
 			<p>
 				Everything the panel shows comes from the API Worker: <a href="/geosite">/geosite</a> is the index of lists and
 				tags, <a href="/geosite-meta">/geosite-meta</a> is the current manifest, and
@@ -347,12 +347,11 @@ rules:
 		</section>
 
 		<section id="source">
-			<h2>8. Source and license</h2>
+			<h2>Source and license</h2>
 			<p>
-				The data comes from <a href="https://github.com/v2fly/domain-list-community" rel="noopener" target="_blank"
+				The data shares the same upstream as V2Ray / Xray's <code>geosite.dat</code>, from <a href="https://github.com/v2fly/domain-list-community" rel="noopener" target="_blank"
 					>v2fly/domain-list-community</a
-				>
-				and is distributed under its MIT License (Copyright 2018-2019 V2Ray). This site only converts and serves it;
+				>, and is distributed under its MIT License (Copyright 2018-2019 V2Ray). This site only converts and serves it;
 				if a domain is classified incorrectly, fix it upstream and the next release will carry the change.
 			</p>
 			<p>

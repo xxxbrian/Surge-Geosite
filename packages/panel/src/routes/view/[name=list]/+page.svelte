@@ -30,7 +30,7 @@
 <main class="list">
 	<div class="doc">
 		<nav class="crumb"><a href="/">{host}</a> / {detail.name}</nav>
-		<h1 class="name">{detail.name}</h1>
+		<h1 class="name"><span class="ns">geosite:</span>{detail.name}</h1>
 		{#if detail.description}<p class="note">{detail.description}</p>{/if}
 		<p class="facts">
 			<span><b data-rule-count>{formatNumber(ruleCount)}</b> {t(lang, 'rulesCount', { n: '' }).trim()}</span>
@@ -71,6 +71,10 @@
 					<RuleUrl {client} url={clientUrl(client.key, data.origin, data.mode, detail.name, data.tag)} {lang} />
 				{/each}
 			</ul>
+			<p class="hint">
+				{t(lang, 'configGuide')}
+				<a href="/about#surge">Surge</a> · <a href="/about#sing-box">sing-box</a> · <a href="/about#mihomo">mihomo</a>
+			</p>
 			{#if detail.mrsDropped}<p class="hint">{t(lang, 'mrsDropped', { n: detail.mrsDropped })}</p>{/if}
 		</div>
 

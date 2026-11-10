@@ -8,6 +8,7 @@
 
 	let { data }: PageProps = $props();
 	const lang = $derived(data.lang);
+	const host = $derived(data.origin.replace(/^https?:\/\//, ''));
 	const query = $derived(((page.shallow?.url ?? page.url).searchParams.get('q') ?? '').trim().toLowerCase());
 	const directory = $derived.by(() => {
 		let matches = 0;
@@ -40,8 +41,9 @@
 	</section>
 
 	<p class="usage">
-		<span>{t(lang, 'usageLabel')}</span>
-		<code>{data.origin.replace(/^https?:\/\//, '')}/geosite/<i>&lt;{t(lang, 'usageList')}&gt;</i></code>
+		<span class="usage-item">Surge <code>{host}/geosite/<i>&lt;{t(lang, 'usageList')}&gt;</i></code></span>
+		<span class="usage-item">sing-box <code>/geosite-srs/<i>&lt;{t(lang, 'usageList')}&gt;</i></code></span>
+		<span class="usage-item">mihomo <code>/geosite-mrs/<i>&lt;{t(lang, 'usageList')}&gt;</i></code></span>
 		<span>{t(lang, 'usageHint')}</span>
 		<a class="guide" href="/about">{t(lang, 'guide')}</a>
 	</p>

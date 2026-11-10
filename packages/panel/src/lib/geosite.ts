@@ -21,10 +21,10 @@ export function binaryUrl(origin: string, format: 'srs' | 'mrs', name: string, t
 }
 
 export type Client = 'surge' | 'srs' | 'mrs';
-export const CLIENTS: ReadonlyArray<{ key: Client; label: string }> = [
-	{ key: 'surge', label: 'Surge' },
-	{ key: 'srs', label: 'sing-box' },
-	{ key: 'mrs', label: 'mihomo' }
+export const CLIENTS: ReadonlyArray<{ key: Client; label: string; copyLabel: string }> = [
+	{ key: 'surge', label: 'Surge', copyLabel: 'Surge' },
+	{ key: 'srs', label: 'sing-box', copyLabel: 'sing-box (.srs)' },
+	{ key: 'mrs', label: 'mihomo', copyLabel: 'mihomo (.mrs)' }
 ];
 
 /** Canonical page path for a rule list. */
