@@ -5,4 +5,5 @@ allowBuilds:
   sharp: true
   workerd: true
 overrides:
+  semver: ">=7.8.6"
   ws: ">=8.23.0"
